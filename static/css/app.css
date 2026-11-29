@@ -67,7 +67,16 @@ img { max-width: 100%; }
   display: inline-flex; gap: var(--s1); align-items: center; color: var(--text);
 }
 .top-logo:hover { color: var(--text); }
-.top-logo i { color: var(--primary); }
+
+/* The VCQuiz wordmark (templates/_brand.html): the tick glyph is the V, as tall as the C. */
+.wm { font-family: var(--wordmark); font-weight: 700; white-space: nowrap; }
+.wm-v { width: calc(0.72em * 12 / 14); height: 0.72em; margin-right: -1px; vertical-align: baseline; }
+.wm-node { fill: var(--primary); }
+.wm .tick-still { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wm .tick-pen { display: none; }
+  .wm .tick-still { display: inline; }
+}
 .top-nav { display: flex; gap: var(--s1); }
 .top-nav a {
   display: inline-flex; align-items: center; gap: var(--s1);

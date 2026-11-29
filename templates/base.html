@@ -2,7 +2,8 @@
 <html lang="zh-TW">
 <head>
     {% include "_head.html" %}
-    <title>{% block title %}智慧題庫{% endblock %}</title>
+    {# The tab title: the page name, then the product name. #}
+    <title>{% block title %}{% endblock %}{{ ' · ' if self.title() | trim }}VCQuiz</title>
     {% block head %}{% endblock %}
 </head>
 {#
@@ -17,13 +18,14 @@
     scripts    page scripts (ui.js and main.js are already loaded)
   Active nav area: from page_nav.AREA_BY_ENDPOINT, or `{% set nav_area = 'banks' %}` in the page.
 #}
+{% import "_brand.html" as brand %}
 {% set _area = nav_area if nav_area is defined else default_nav_area %}
 <body class="{% block body_class %}{% endblock %}">
     {% block topbar %}
     <header class="top">
         <div class="top-in">
             <a class="top-logo" href="{{ url_for('teacher_dashboard') if current_teacher else url_for('index') }}">
-                <i class="fas fa-book-open" aria-hidden="true"></i> 智慧題庫
+                {{ brand.wordmark() }}
             </a>
             {% if current_teacher %}
             <nav class="top-nav" aria-label="主要導覽">

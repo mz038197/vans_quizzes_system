@@ -2,7 +2,8 @@
 <html lang="zh-TW">
 <head>
     {% include "_head.html" %}
-    <title>{% block title %}智慧題庫{% endblock %}</title>
+    {# The tab title: the page name, then the product name. #}
+    <title>{% block title %}{% endblock %}{{ ' · ' if self.title() | trim }}VCQuiz</title>
     {% block head %}{% endblock %}
 </head>
 {#
@@ -11,11 +12,12 @@
   student_name (server-side name, optional), content, scripts.
   The name can also be set from the page: UI.setStudentName('王小明').
 #}
+{% import "_brand.html" as brand %}
 <body class="{% block body_class %}{% endblock %}">
     {% block topbar %}
     <header class="top">
         <div class="top-in">
-            <span class="top-logo"><i class="fas fa-book-open" aria-hidden="true"></i> 智慧題庫</span>
+            <span class="top-logo">{{ brand.wordmark() }}</span>
             <div class="top-user">
                 <span id="top-student-name" data-student-name>{% block student_name %}{% endblock %}</span>
             </div>
