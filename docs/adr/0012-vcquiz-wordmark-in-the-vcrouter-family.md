@@ -2,10 +2,10 @@
 
 Status: accepted.
 
-The product shows the name VCQuiz. It no longer shows 智慧題庫. The wordmark follows the VCRouter one (vans_coding_router ADRs 0084 and 0085). A 12x14 pixel glyph takes the place of the letter V, then the text "CQuiz" follows. The whole word has one colour, and one node has the accent colour. The VCRouter glyph is a route that splits in two. The VCQuiz glyph is a tick, with a hollow node in the Quizzes primary blue where the tick turns. So a Teacher or a Student who comes from the router sees the same family, and can tell the two services apart.
+The product shows the name VCQuiz. It no longer shows 智慧題庫. The wordmark follows the VCRouter one (vans_coding_router ADRs 0084 and 0085). A pixel glyph takes the place of the letter V, then the text "CQuiz" follows. The whole word has one colour, and one node has the accent colour. The VCRouter glyph is a route that splits in two. The VCQuiz glyph is a tick, with a hollow node in the Quizzes primary blue where the tick turns. Its arms are 4 columns wide, so they are about as heavy as the bold letters. The short arm starts high, so the left side of the tick is not empty. So a Teacher or a Student who comes from the router sees the same family, and can tell the two services apart.
 
 - The top bar on the teacher pages and on the student pages shows the still wordmark.
-- The sign-in page shows a big wordmark that draws the tick like a pen. The short arm goes down, the node lands at the corner, and then the long arm goes up. Each frame is 120 ms, the same step as the VCRouter runner. The tick holds for about 4 s, fades, and is drawn again.
+- The sign-in page shows a big wordmark that draws the tick like a pen. The short arm goes down, the node lands at the corner, and then the long arm goes up. Each frame is 120 ms, the same step as the VCRouter runner. The tick holds for about 4 s, fades, and is drawn again. One loop is 6.36 s.
 - The favicon has the same glyph on a white tile with a dark blue border.
 - The tab title is the page name, then "· VCQuiz".
 
@@ -20,10 +20,16 @@ The design system (`.claude/skills/design-system/SKILL.md`) does not allow two p
    - With reduced motion, the page shows the finished tick and does not draw it.
 2. **The wordmark font is Segoe UI, not a font from the design system** (Roboto, Poppins and Inconsolata). It is the same font stack as the VCRouter wordmark, so the two words look the same. The `--wordmark` token holds it, and only the wordmark uses it.
 
+## One difference from the VCRouter glyph
+
+The VCRouter glyph stays inside the 12x14 box of the cap height. The long arm of the VCQuiz tick goes 2 rows (about 0.1em) over the cap height. The tail of the Q goes about 0.09em under the baseline, so the tick at the left balances it. With the tick inside the box, the word looked light at the left and heavy at the right. The glyph box is 13 x 16 rows, and its bottom is on the baseline.
+
 ## Considered Options
 
 - **Keep 智慧題庫 with the book icon**: rejected. It has no link to the router, which is where the Teacher and the Students sign in.
 - **The same glyph as VCRouter in another colour**: rejected. The two services then look the same when both are open.
+- **Arms 3 columns wide, the short arm from half the height, all inside the cap height** (the first version): replaced. The arms were about 30% thinner than the letters, and the top left was empty.
+- **A solid node**: rejected. The hollow node is the shape that links the glyph to the VCRouter one.
 - **Draw the tick 2 or 3 times, then stop**: rejected by the Teacher. This would meet WCAG 2.2.2, but the loop matches the router.
 - **Stop the loop on hover or click**: rejected. Few people would find the control.
 

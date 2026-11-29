@@ -1,7 +1,9 @@
 {#
-  The VCQuiz wordmark. It follows the VCRouter one (vans_coding_router ADR 0084, 0085): a 12x14 pixel
-  glyph in place of the letter V, then "CQuiz", the whole word in one colour. The VCQuiz glyph is a tick,
-  with a hollow blue node where the tick turns. The favicon (static/img/favicon.svg) has the same glyph.
+  The VCQuiz wordmark. It follows the VCRouter one (vans_coding_router ADR 0084, 0085): a pixel glyph
+  on a 14-row cap height in place of the letter V, then "CQuiz", the whole word in one colour. The VCQuiz
+  glyph is a tick, with a hollow blue node where the tick turns. Its arms are 4 columns wide, so they are
+  about as heavy as the bold letters. The long arm goes 2 rows over the cap height (rows -2 and -1), as
+  the tail of the Q goes under the baseline. The glyph box is 13 x 16: rows -2 to 13. The favicon (static/img/favicon.svg) has the same glyph.
 
     {% import "_brand.html" as brand %}
     {{ brand.wordmark() }}               still: the top bar
@@ -12,26 +14,31 @@
 #}
 
 {# The short arm (top to the corner), then the long arm (the corner to the top right). #}
-{% set SHORT_ARM = [(0, 5), (0, 6), (1, 7), (1, 8), (2, 9)] %}
-{% set LONG_ARM = [(4, 9), (5, 8), (6, 7), (6, 6), (7, 5), (7, 4), (8, 3), (8, 2), (9, 1), (9, 0)] %}
+{% set ARM_WIDTH = 4 %}
+{% set SHORT_ARM = [(0, 3), (0, 4), (0, 5), (1, 6), (1, 7), (2, 8), (2, 9)] %}
+{% set LONG_ARM = [(3, 9), (4, 8), (5, 7), (5, 6), (6, 5), (6, 4), (7, 3), (7, 2), (8, 1), (8, 0), (9, -1), (9, -2)] %}
+{% set VIEW_BOX = '0 -2 13 16' %}
 {% set NODE = 'M3 10h4v4h-4zM4 11v2h2v-2z' %}
 
-{# Drawing: one frame is 120 ms, the step of the VCRouter runner; 50 frames make 6 s. The short arm
-   goes down one row a frame (frames 0-4), the node lands (5), the long arm goes up two rows a frame
-   (6-10). The tick holds for about 4 s, fades in two steps (43, 44), and is gone for 0.6 s. #}
-{% set FRAMES = 50 %}
+{# Drawing: one frame is 120 ms, the step of the VCRouter runner. The short arm goes down one row
+   a frame (frames 0-6), the node lands (7), the long arm goes up two rows a frame (8-13). The tick
+   holds for about 4 s (32 frames), fades in two steps, and is gone for 0.6 s (5 frames). #}
+{% set FRAME_MS = 120 %}
 {% set NODE_AT = SHORT_ARM | length %}
 {% set LONG_ARM_FROM = NODE_AT + 1 %}
-{% set FADE_AT = 43 %}
+{% set DRAWN_AT = LONG_ARM_FROM + (LONG_ARM | length + 1) // 2 %}
+{% set FADE_AT = DRAWN_AT + 32 %}
 {% set GONE_AT = FADE_AT + 2 %}
+{% set FRAMES = GONE_AT + 5 %}
+{% set LOOP = (FRAMES * FRAME_MS) ~ 'ms' %}
 
 {% macro _still() -%}
-{%- for x, y in SHORT_ARM + LONG_ARM %}<rect x="{{ x }}" y="{{ y }}" width="3" height="1"/>{% endfor -%}
+{%- for x, y in SHORT_ARM + LONG_ARM %}<rect x="{{ x }}" y="{{ y }}" width="{{ ARM_WIDTH }}" height="1"/>{% endfor -%}
 <path class="wm-node" d="{{ NODE }}" fill-rule="evenodd"/>
 {%- endmacro %}
 
 {% macro _pen() -%}
-<animate attributeName="opacity" dur="6s" calcMode="discrete" repeatCount="indefinite" values="
+<animate attributeName="opacity" dur="{{ LOOP }}" calcMode="discrete" repeatCount="indefinite" values="
 {%- for i in range(FRAMES) %}{{ '1' if i < FADE_AT else ('0.66' if i == FADE_AT else ('0.33' if i == FADE_AT + 1 else '0')) }}{{ ';' if not loop.last }}{% endfor %}"/>
 {%- for x, y in SHORT_ARM -%}
 {{ _drawn_rect(x, y, loop.index0) }}
@@ -43,16 +50,16 @@
 {%- endmacro %}
 
 {% macro _drawn_rect(x, y, frame) -%}
-<rect x="{{ x }}" y="{{ y }}" width="3" height="1" opacity="0">{{ _appear(frame) }}</rect>
+<rect x="{{ x }}" y="{{ y }}" width="{{ ARM_WIDTH }}" height="1" opacity="0">{{ _appear(frame) }}</rect>
 {%- endmacro %}
 
 {% macro _appear(frame) -%}
-<animate attributeName="opacity" dur="6s" calcMode="discrete" repeatCount="indefinite" values="
+<animate attributeName="opacity" dur="{{ LOOP }}" calcMode="discrete" repeatCount="indefinite" values="
 {%- for i in range(FRAMES) %}{{ '1' if frame <= i < GONE_AT else '0' }}{{ ';' if not loop.last }}{% endfor %}"/>
 {%- endmacro %}
 
 {% macro wordmark(animated=False) -%}
-<span class="wm"><span class="sr-only">V</span><svg class="wm-v" viewBox="0 0 12 14" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
+<span class="wm"><span class="sr-only">V</span><svg class="wm-v" viewBox="{{ VIEW_BOX }}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
 {%- if animated -%}
 <g class="tick-still">{{ _still() }}</g><g class="tick-pen">{{ _pen() }}</g>
 {%- else -%}

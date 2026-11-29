@@ -35,6 +35,18 @@ def test_teacher_top_bar_shows_the_still_vcquiz_wordmark(auth_client):
     assert '智慧題庫' not in html
 
 
+def test_tick_reaches_above_the_letters_and_sits_on_the_baseline(auth_client):
+    """The long arm goes 2 rows over the 14-row cap height, as the tail of the Q goes under the baseline.
+    The bottom of the glyph box is row 14: the baseline."""
+    logo = _top_logo(_html(auth_client.get('/teacher-dashboard')))
+
+    svg = re.search(r'<svg class="wm-v" viewBox="0 (-?\d+) (\d+) (\d+)"[^>]*>(.*?)</svg>', logo, re.S)
+    top, height = int(svg.group(1)), int(svg.group(3))
+    rows = [int(y) for y in re.findall(r'<rect [^>]*y="(-?\d+)"', svg.group(4))]
+    assert top == -2 and min(rows) == top
+    assert top + height == 14
+
+
 def test_student_top_bar_shows_the_still_vcquiz_wordmark(client):
     html = _html(client.get(f'/quiz/{live_code(client)}'))
 

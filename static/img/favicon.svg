@@ -1,17 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" shape-rendering="crispEdges">
   <!-- VCQuiz favicon: the tick glyph of the wordmark (templates/_brand.html) on a white tile, like the VCRouter one.
        A favicon cannot read CSS variables: the colours are the --text, --primary and --primary-strong values.
-       Change the glyph here and in _brand.html together. -->
+       Change the glyph here and in _brand.html together. The glyph box (13 x 16, rows -2 to 13) is in the middle. -->
   <rect x="0.28125" y="0.28125" width="17.4375" height="17.4375" rx="2.25" fill="#ffffff" stroke="#1E40AF" stroke-width="0.5625"/>
-  <g transform="translate(3 2)" fill="#111827">
-    <rect x="0" y="5" width="3" height="1"/><rect x="0" y="6" width="3" height="1"/>
-    <rect x="1" y="7" width="3" height="1"/><rect x="1" y="8" width="3" height="1"/>
-    <rect x="2" y="9" width="3" height="1"/>
-    <rect x="4" y="9" width="3" height="1"/><rect x="5" y="8" width="3" height="1"/>
-    <rect x="6" y="7" width="3" height="1"/><rect x="6" y="6" width="3" height="1"/>
-    <rect x="7" y="5" width="3" height="1"/><rect x="7" y="4" width="3" height="1"/>
-    <rect x="8" y="3" width="3" height="1"/><rect x="8" y="2" width="3" height="1"/>
-    <rect x="9" y="1" width="3" height="1"/><rect x="9" y="0" width="3" height="1"/>
+  <g transform="translate(2.5 3)" fill="#111827">
+    <rect x="0" y="3" width="4" height="1"/><rect x="0" y="4" width="4" height="1"/>
+    <rect x="0" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/>
+    <rect x="1" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/>
+    <rect x="2" y="9" width="4" height="1"/>
+    <rect x="3" y="9" width="4" height="1"/><rect x="4" y="8" width="4" height="1"/>
+    <rect x="5" y="7" width="4" height="1"/><rect x="5" y="6" width="4" height="1"/>
+    <rect x="6" y="5" width="4" height="1"/><rect x="6" y="4" width="4" height="1"/>
+    <rect x="7" y="3" width="4" height="1"/><rect x="7" y="2" width="4" height="1"/>
+    <rect x="8" y="1" width="4" height="1"/><rect x="8" y="0" width="4" height="1"/>
+    <rect x="9" y="-1" width="4" height="1"/><rect x="9" y="-2" width="4" height="1"/>
     <path d="M3 10h4v4h-4zM4 11v2h2v-2z" fill="#3B82F6" fill-rule="evenodd"/>
   </g>
 </svg>
