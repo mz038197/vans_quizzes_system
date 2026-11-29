@@ -17,7 +17,7 @@ The "i" has a round dot in the Quizzes primary blue. The dot is as wide as the n
 
 The page draws the whole "i" as SVG, with the stem width of Segoe UI Bold. The dot then has the same place on a device without Segoe UI. On such a device, the "i" can look a little different from the other letters. The dot does not move in the sign-in animation. The favicon has no "i", so it does not change.
 
-A throwaway prototype compared square dots first, and then round dots. The branch `prototype/vcquiz-i-dot` keeps only the round dots.
+A throwaway prototype compared square dots first, and then round dots. The prototype was not kept.
 
 ## Two exceptions to the design system
 
