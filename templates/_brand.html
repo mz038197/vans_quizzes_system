@@ -19,7 +19,10 @@
    goes down one row a frame (frames 0-4), the node lands (5), the long arm goes up two rows a frame
    (6-10). The tick holds for about 4 s, fades in two steps (43, 44), and is gone for 0.6 s. #}
 {% set FRAMES = 50 %}
-{% set GONE_AT = 45 %}
+{% set NODE_AT = SHORT_ARM | length %}
+{% set LONG_ARM_FROM = NODE_AT + 1 %}
+{% set FADE_AT = 43 %}
+{% set GONE_AT = FADE_AT + 2 %}
 
 {% macro _still() -%}
 {%- for x, y in SHORT_ARM + LONG_ARM %}<rect x="{{ x }}" y="{{ y }}" width="3" height="1"/>{% endfor -%}
@@ -28,13 +31,13 @@
 
 {% macro _pen() -%}
 <animate attributeName="opacity" dur="6s" calcMode="discrete" repeatCount="indefinite" values="
-{%- for i in range(FRAMES) %}{{ '1' if i < 43 else ('0.66' if i == 43 else ('0.33' if i == 44 else '0')) }}{{ ';' if not loop.last }}{% endfor %}"/>
+{%- for i in range(FRAMES) %}{{ '1' if i < FADE_AT else ('0.66' if i == FADE_AT else ('0.33' if i == FADE_AT + 1 else '0')) }}{{ ';' if not loop.last }}{% endfor %}"/>
 {%- for x, y in SHORT_ARM -%}
 {{ _drawn_rect(x, y, loop.index0) }}
 {%- endfor -%}
-<path class="wm-node" d="{{ NODE }}" fill-rule="evenodd" opacity="0">{{ _appear(5) }}</path>
+<path class="wm-node" d="{{ NODE }}" fill-rule="evenodd" opacity="0">{{ _appear(NODE_AT) }}</path>
 {%- for x, y in LONG_ARM -%}
-{{ _drawn_rect(x, y, 6 + loop.index0 // 2) }}
+{{ _drawn_rect(x, y, LONG_ARM_FROM + loop.index0 // 2) }}
 {%- endfor -%}
 {%- endmacro %}
 
