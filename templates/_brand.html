@@ -67,16 +67,16 @@
 {%- endmacro %}
 
 {% macro _letter_i() -%}
-<span class="sr-only">i</span><svg class="wm-i" viewBox="0 -1700 582 1700" fill="currentColor" aria-hidden="true">
+<svg class="wm-i" viewBox="0 -1700 582 1700" fill="currentColor">
 {#- #}<rect x="133" y="-1024" width="316" height="1024"/><circle class="wm-dot" cx="291" cy="-1475" r="211"/></svg>
 {%- endmacro %}
 
 {% macro wordmark(animated=False) -%}
-<span class="wm"><span class="sr-only">V</span><svg class="wm-v" viewBox="{{ VIEW_BOX }}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
+<span class="wm"><span class="sr-only">VCQuiz</span><span aria-hidden="true"><svg class="wm-v" viewBox="{{ VIEW_BOX }}" shape-rendering="crispEdges" fill="currentColor">
 {%- if animated -%}
 <g class="tick-still">{{ _still() }}</g><g class="tick-pen">{{ _pen() }}</g>
 {%- else -%}
 {{ _still() }}
 {%- endif -%}
-</svg>CQu{{ _letter_i() }}z</span>
+</svg>CQu{{ _letter_i() }}z</span></span>
 {%- endmacro %}
