@@ -68,9 +68,10 @@ img { max-width: 100%; }
 }
 .top-logo:hover { color: var(--text); }
 
-/* The VCQuiz wordmark (templates/_brand.html): the tick glyph is the V, as tall as the C. */
+/* The VCQuiz wordmark (templates/_brand.html): the tick glyph is the V. Its 14-row cap height is
+   0.72em, as tall as the C; the box is 13 x 16 rows, 2 rows over the cap height, bottom on the baseline. */
 .wm { font-family: var(--wordmark); font-weight: 700; white-space: nowrap; }
-.wm-v { width: calc(0.72em * 12 / 14); height: 0.72em; margin-right: -1px; vertical-align: baseline; }
+.wm-v { width: calc(0.72em * 13 / 14); height: calc(0.72em * 16 / 14); margin-right: -1px; vertical-align: baseline; }
 .wm-node { fill: var(--primary); }
 .wm .tick-still { display: none; }
 @media (prefers-reduced-motion: reduce) {
