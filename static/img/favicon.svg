@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" shape-rendering="crispEdges">
   <!-- VCQuiz favicon: the tick glyph of the wordmark (templates/_brand.html) on a white tile, like the VCRouter one.
-       A favicon cannot read CSS variables: the colours are the --text, --primary and --primary-strong values.
+       A favicon cannot read CSS variables: the colours are the text, primary and primary-strong tokens.
+       Do not write two hyphens in this comment: XML does not allow it, and the browser then shows no icon.
        Change the glyph here and in _brand.html together. The glyph box (13 x 16, rows -2 to 13) is in the middle. -->
   <rect x="0.28125" y="0.28125" width="17.4375" height="17.4375" rx="2.25" fill="#ffffff" stroke="#1E40AF" stroke-width="0.5625"/>
   <g transform="translate(2.5 3)" fill="#111827">

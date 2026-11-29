@@ -6,6 +6,7 @@ draws itself; the top bar wordmark is still.
 """
 
 import re
+import xml.dom.minidom
 
 from conftest import live_code
 
@@ -83,6 +84,7 @@ def test_every_page_has_the_vcquiz_favicon(auth_client, client):
     icon = client.get('/static/img/favicon.svg')
     assert icon.status_code == 200
     assert icon.mimetype == 'image/svg+xml'
+    xml.dom.minidom.parseString(icon.data)  # a browser shows no icon for an SVG that is not well-formed XML
 
 
 def test_tab_title_is_the_page_name_then_vcquiz(auth_client):
