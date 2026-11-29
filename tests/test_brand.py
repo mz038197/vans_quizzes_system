@@ -1,6 +1,6 @@
 """HTTP seam: the VCQuiz wordmark, favicon and tab titles on the teacher, student and sign-in pages.
 
-The wordmark follows the VCRouter one: a 12x14 pixel glyph in place of the letter V, then "CQuiz".
+The wordmark follows the VCRouter one: a pixel glyph in place of the letter V, then "CQuiz".
 The VCQuiz glyph is a tick with a blue node at the corner. Only the big wordmark on the sign-in page
 draws itself; the top bar wordmark is still.
 """

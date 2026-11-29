@@ -22,7 +22,7 @@ The design system (`.claude/skills/design-system/SKILL.md`) does not allow two p
 
 ## One difference from the VCRouter glyph
 
-The VCRouter glyph stays inside the 12x14 box of the cap height. The long arm of the VCQuiz tick goes 2 rows (about 0.1em) over the cap height. The tail of the Q goes about 0.09em under the baseline, so the tick at the left balances it. With the tick inside the box, the word looked light at the left and heavy at the right. The glyph box is 13 x 16 rows, and its bottom is on the baseline.
+The VCRouter glyph stays inside the 12x14 box of the cap height. The long arm of the VCQuiz tick goes 2 rows (about 0.1em) over the cap height. The tail of the Q goes about 0.09em under the baseline, so the tick at the left balances it. With the tick inside the box, the word looked light at the left and heavy at the right. The glyph box is 13 columns by 16 rows, and its bottom is on the baseline.
 
 ## Considered Options
 

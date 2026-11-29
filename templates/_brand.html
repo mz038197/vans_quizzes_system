@@ -3,7 +3,8 @@
   on a 14-row cap height in place of the letter V, then "CQuiz", the whole word in one colour. The VCQuiz
   glyph is a tick, with a hollow blue node where the tick turns. Its arms are 4 columns wide, so they are
   about as heavy as the bold letters. The long arm goes 2 rows over the cap height (rows -2 and -1), as
-  the tail of the Q goes under the baseline. The glyph box is 13 x 16: rows -2 to 13. The favicon (static/img/favicon.svg) has the same glyph.
+  the tail of the Q goes under the baseline. The glyph box is 13 x 16: rows -2 to 13.
+  The favicon (static/img/favicon.svg) has the same glyph.
 
     {% import "_brand.html" as brand %}
     {{ brand.wordmark() }}               still: the top bar
@@ -22,14 +23,16 @@
 
 {# Drawing: one frame is 120 ms, the step of the VCRouter runner. The short arm goes down one row
    a frame (frames 0-6), the node lands (7), the long arm goes up two rows a frame (8-13). The tick
-   holds for about 4 s (32 frames), fades in two steps, and is gone for 0.6 s (5 frames). #}
+   holds for about 4 s, fades in two steps, and is gone for 0.6 s. #}
 {% set FRAME_MS = 120 %}
+{% set HOLD_FRAMES = 32 %}
+{% set BLANK_FRAMES = 5 %}
 {% set NODE_AT = SHORT_ARM | length %}
 {% set LONG_ARM_FROM = NODE_AT + 1 %}
 {% set DRAWN_AT = LONG_ARM_FROM + (LONG_ARM | length + 1) // 2 %}
-{% set FADE_AT = DRAWN_AT + 32 %}
+{% set FADE_AT = DRAWN_AT + HOLD_FRAMES %}
 {% set GONE_AT = FADE_AT + 2 %}
-{% set FRAMES = GONE_AT + 5 %}
+{% set FRAMES = GONE_AT + BLANK_FRAMES %}
 {% set LOOP = (FRAMES * FRAME_MS) ~ 'ms' %}
 
 {% macro _still() -%}
