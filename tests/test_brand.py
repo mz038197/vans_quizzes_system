@@ -1,7 +1,7 @@
 """HTTP seam: the VCQuiz wordmark, favicon and tab titles on the teacher, student and sign-in pages.
 
 The wordmark follows the VCRouter one: a pixel glyph in place of the letter V, then "CQuiz".
-The VCQuiz glyph is a tick with a blue node at the corner. Only the big wordmark on the sign-in page
+The VCQuiz glyph is a tick with a blue node at the corner. The "i" is drawn, with a round blue dot. Only the big wordmark on the sign-in page
 draws itself; the top bar wordmark is still.
 """
 
@@ -10,7 +10,8 @@ import xml.dom.minidom
 
 from conftest import live_code
 
-WORDMARK = re.compile(r'<span class="sr-only">V</span><svg class="wm-v"[^>]*>.*?</svg>CQuiz', re.S)
+WORDMARK = re.compile(r'<span class="sr-only">V</span><svg class="wm-v"[^>]*>.*?</svg>CQu'
+                      r'<span class="sr-only">i</span><svg class="wm-i"[^>]*>.*?</svg>z', re.S)
 
 
 def _html(response):
@@ -46,6 +47,22 @@ def test_tick_reaches_above_the_letters_and_sits_on_the_baseline(auth_client):
     rows = [int(y) for y in re.findall(r'<rect [^>]*y="(-?\d+)"', svg.group(4))]
     assert top == -2 and min(rows) == top
     assert top + height == 14
+
+
+def test_the_i_has_a_round_blue_dot_level_with_the_top_of_the_tick(client):
+    """The dot is as wide as the tick node (4 cells). A cell is 1/14 of the 0.72em cap height, so in the
+    2048-units-per-em box of the i the diameter is 421 units and the top is 16 cells (1685) up."""
+    logo = _top_logo(_html(client.get(f'/quiz/{live_code(client)}')))
+
+    letter = re.search(r'<svg class="wm-i"[^>]*>(.*?)</svg>', logo, re.S).group(1)
+    dot = re.search(r'<circle class="wm-dot" cx="(\d+)" cy="-(\d+)" r="(\d+)"', letter)
+    cx, cy, r = map(int, dot.groups())
+    cell = 2048 * 0.72 / 14
+    assert abs(2 * r - 4 * cell) <= 1
+    assert abs(cy + r - 16 * cell) <= 1
+    assert cx == 291  # the middle of the stem
+    css = _html(client.get('/static/css/app.css'))
+    assert re.search(r'\.wm-node, \.wm-dot \{ fill: var\(--primary\); \}', css)
 
 
 def test_student_top_bar_shows_the_still_vcquiz_wordmark(client):
