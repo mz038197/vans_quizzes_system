@@ -1,10 +1,15 @@
 {#
   The VCQuiz wordmark. It follows the VCRouter one (vans_coding_router ADR 0084, 0085): a pixel glyph
-  on a 14-row cap height in place of the letter V, then "CQuiz", the whole word in one colour. The VCQuiz
+  on a 14-row cap height in place of the letter V, then "CQuiz", the letters in one colour. The VCQuiz
   glyph is a tick, with a hollow blue node where the tick turns. Its arms are 4 columns wide, so they are
   about as heavy as the bold letters. The long arm goes 2 rows over the cap height (rows -2 and -1), as
   the tail of the Q goes under the baseline. The glyph box is 13 x 16: rows -2 to 13.
   The favicon (static/img/favicon.svg) has the same glyph.
+
+  The "i" is drawn too, so that its dot can be a round dot in the accent colour. The box is in font units
+  of Segoe UI Bold (2048 to 1em): 582 wide, as the letter, and 1700 high, bottom on the baseline. The
+  stem is the one of the font. The dot is as wide as the node (4 cells of 0.72em / 14), and its top is
+  level with the top of the tick (16 cells). The dot does not move in the animation.
 
     {% import "_brand.html" as brand %}
     {{ brand.wordmark() }}               still: the top bar
@@ -61,12 +66,17 @@
 {%- for i in range(FRAMES) %}{{ '1' if frame <= i < GONE_AT else '0' }}{{ ';' if not loop.last }}{% endfor %}"/>
 {%- endmacro %}
 
+{% macro _letter_i() -%}
+<svg class="wm-i" viewBox="0 -1700 582 1700" fill="currentColor">
+{#- #}<rect x="133" y="-1024" width="316" height="1024"/><circle class="wm-dot" cx="291" cy="-1475" r="211"/></svg>
+{%- endmacro %}
+
 {% macro wordmark(animated=False) -%}
-<span class="wm"><span class="sr-only">V</span><svg class="wm-v" viewBox="{{ VIEW_BOX }}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
+<span class="wm"><span class="sr-only">VCQuiz</span><span aria-hidden="true"><svg class="wm-v" viewBox="{{ VIEW_BOX }}" shape-rendering="crispEdges" fill="currentColor">
 {%- if animated -%}
 <g class="tick-still">{{ _still() }}</g><g class="tick-pen">{{ _pen() }}</g>
 {%- else -%}
 {{ _still() }}
 {%- endif -%}
-</svg>CQuiz</span>
+</svg>CQu{{ _letter_i() }}z</span></span>
 {%- endmacro %}
