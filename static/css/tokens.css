@@ -72,6 +72,8 @@
   /* ---- type (12/14/16/20/24/32; display 40/52) ---- */
   --font: 'Roboto', 'Noto Sans TC', system-ui, sans-serif;
   --display: 'Poppins', 'Noto Sans TC', sans-serif;
+  /* The VCQuiz wordmark, set like the VCRouter one. Not --font: its bold Latin reads thin. */
+  --wordmark: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --mono: 'Inconsolata', 'JetBrains Mono', Consolas, monospace;
   --fs-xs: 12px;
   --fs-sm: 14px;

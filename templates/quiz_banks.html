@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
 
-{% block title %}{{ folder.name ~ ' - ' if folder }}題庫 - 智慧題庫{% endblock %}
+{% block title %}{{ folder.name ~ ' - ' if folder }}題庫{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz_banks.css') }}">

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}智慧題庫・教師登入{% endblock %}
+{% block title %}教師登入{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/sign_in.css') }}">
@@ -29,7 +29,8 @@
     <div class="lp-glow" aria-hidden="true"></div>
     <div class="lp-in">
         <div>
-            <div class="lp-brand"><span class="lp-mark" aria-hidden="true"><i class="fas fa-book-open"></i></span>智慧題庫</div>
+            {% import "_brand.html" as brand %}
+            <div class="lp-brand">{{ brand.wordmark(animated=True) }}</div>
             <h1 class="lp-title">出題、發連結，<br>學生掃了就作答</h1>
             {% if current_teacher %}
             <a class="lp-btn" href="{{ url_for('teacher_dashboard') }}">進入後台 →</a>

@@ -1,0 +1,84 @@
+"""HTTP seam: the VCQuiz wordmark, favicon and tab titles on the teacher, student and sign-in pages.
+
+The wordmark follows the VCRouter one: a 12x14 pixel glyph in place of the letter V, then "CQuiz".
+The VCQuiz glyph is a tick with a blue node at the corner. Only the big wordmark on the sign-in page
+draws itself; the top bar wordmark is still.
+"""
+
+import re
+
+from conftest import live_code
+
+WORDMARK = re.compile(r'<span class="sr-only">V</span><svg class="wm-v"[^>]*>.*?</svg>CQuiz', re.S)
+
+
+def _html(response):
+    assert response.status_code == 200, response.status_code
+    return response.get_data(as_text=True)
+
+
+def _top_logo(html):
+    start = html.index('class="top-logo"')
+    return html[start:html.index('</header>', start)]
+
+
+def _title(html):
+    return re.search(r'<title>(.*?)</title>', html, re.S).group(1).strip()
+
+
+def test_teacher_top_bar_shows_the_still_vcquiz_wordmark(auth_client):
+    html = _html(auth_client.get('/teacher-dashboard'))
+
+    logo = _top_logo(html)
+    assert WORDMARK.search(logo)
+    assert '<animate' not in logo
+    assert '智慧題庫' not in html
+
+
+def test_student_top_bar_shows_the_still_vcquiz_wordmark(client):
+    html = _html(client.get(f'/quiz/{live_code(client)}'))
+
+    logo = _top_logo(html)
+    assert WORDMARK.search(logo)
+    assert '<animate' not in logo
+    assert '智慧題庫' not in html
+
+
+def test_sign_in_page_wordmark_draws_the_tick_with_no_name_under_it(client):
+    html = _html(client.get('/'))
+
+    brand = html[html.index('class="lp-brand"'):]
+    brand = brand[:brand.index('</div>')]
+    assert WORDMARK.search(brand)
+    assert '<animate' in brand
+    assert 'class="tick-still"' in brand  # the finished tick, for reduced motion
+    assert '智慧題庫' not in html
+
+
+def test_reduced_motion_shows_the_finished_tick_without_drawing(client):
+    css = _html(client.get('/static/css/app.css')).replace('\r\n', '\n')
+
+    blocks = re.findall(r'@media \(prefers-reduced-motion: reduce\) \{(.*?)\n\}', css, re.S)
+    assert any(re.search(r'\.tick-pen \{ display: none; \}', b) and re.search(r'\.tick-still \{ display: inline; \}', b)
+               for b in blocks)
+
+
+def test_every_page_has_the_vcquiz_favicon(auth_client, client):
+    link = '<link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">'
+    assert link in _html(auth_client.get('/teacher-dashboard'))
+    assert link in _html(client.get(f'/quiz/{live_code(client)}'))
+
+    icon = client.get('/static/img/favicon.svg')
+    assert icon.status_code == 200
+    assert icon.mimetype == 'image/svg+xml'
+
+
+def test_tab_title_is_the_page_name_then_vcquiz(auth_client):
+    assert _title(_html(auth_client.get('/teacher-dashboard'))) == '教學儀表板 · VCQuiz'
+    assert _title(_html(auth_client.get('/quiz-banks'))) == '題庫 · VCQuiz'
+    assert _title(_html(auth_client.get('/class-sessions'))) == '課堂 · VCQuiz'
+
+
+def test_sign_in_and_student_tab_titles_end_with_vcquiz(client):
+    assert _title(_html(client.get('/'))) == '教師登入 · VCQuiz'
+    assert _title(_html(client.get(f'/quiz/{live_code(client)}'))).endswith(' · VCQuiz')

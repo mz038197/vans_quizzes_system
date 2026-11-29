@@ -16,8 +16,7 @@ body.sign-in { background: var(--hero-bg); }
   position: relative; z-index: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 var(--s2);
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: var(--s5); align-items: center;
 }
-.lp-brand { display: inline-flex; align-items: center; gap: var(--s1); font-family: var(--display); font-weight: 600; font-size: var(--fs-lg); margin-bottom: var(--s3); }
-.lp-mark { width: 28px; height: 28px; border-radius: var(--r); display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-size: var(--fs-sm); }
+.lp-brand { font-size: var(--fs-2xl); margin-bottom: var(--s3); }
 .lp-title { font-family: var(--display); font-size: clamp(var(--fs-2xl), min(5vw, 7vh), var(--fs-hero)); line-height: 1.15; letter-spacing: -1px; margin-bottom: var(--s4); }
 .lp-btn {
   display: inline-flex; align-items: center; min-height: var(--tap); padding: var(--s1-5) var(--s3);
