@@ -709,44 +709,20 @@
                     <!-- 程式碼排序題 -->
                     <div class="parsons-section">
                         <div class="code-bank">
-                            <h4>可選程式碼塊</h4>
-                            {% for label in question.data.code_blocks.keys()|sort %}
-                            <div class="code-item">
-                                <span class="code-label">{{ label }}</span>
-                                <span class="code-text">{{ question.data.code_blocks[label] }}</span>
-                            </div>
+                            <h4>程式片段</h4>
+                            {# sorted by text: the label order can be the answer order #}
+                            {% for fragment in parsons.take_view(question.data).fragments|sort(attribute='text') %}
+                            <div class="code-item"><span class="code-text" style="white-space: pre-wrap">{{ fragment.text }}</span></div>
                             {% endfor %}
                         </div>
-                        
                         <div class="answer-area">
-                            <h4>答題區</h4>
-                            {% set fixed_blocks = question.data.fixed_blocks or {} %}
-                            {% set slot_answers = question.data.slot_answers or {} %}
-                            {% for i in range(1, question.data.answer_slots + 1) %}
-                            {% set slot_num = i | string %}
-                            <div class="slot-item">
-                                <div class="slot-number">第 {{ i }} 行：</div>
-                                {% if slot_num in fixed_blocks %}
-                                    <span class="fixed-code">{{ fixed_blocks[slot_num].content }}</span><span class="fixed-label">(固定)</span>
-                                {% elif slot_num in slot_answers %}
-                                    <span class="slot-answer">{{ slot_answers[slot_num] }}</span>
-                                {% else %}
-                                    <span style="color: #999;">________</span>
-                                {% endif %}
-                            </div>
-                            {% endfor %}
+                            <h4>回答區</h4>
+                            <pre class="code-text">{{ parsons.plain(question.data, {}) }}</pre>
                         </div>
                     </div>
                     <div class="answer-box">
-                        <strong>正確順序：</strong>
-                        <div class="answer-text">
-                            {% set slot_answers = question.data.slot_answers or {} %}
-                            {% set fixed_blocks = question.data.fixed_blocks or {} %}
-                            {% for i in range(1, question.data.answer_slots + 1) %}
-                            {% set slot_num = i | string %}
-                            {% if slot_num in fixed_blocks %}第{{ i }}行：(固定){% elif slot_num in slot_answers %}第{{ i }}行：{{ slot_answers[slot_num] }}{% endif %}{% if not loop.last %} | {% endif %}
-                            {% endfor %}
-                        </div>
+                        <strong>正確答案：</strong>
+                        <pre class="answer-text">{{ parsons.plain(question.data, parsons.answers(question.data)) }}</pre>
                     </div>
                 {% endif %}
             </div>

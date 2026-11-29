@@ -1,0 +1,99 @@
+/* Parsons questions (程式碼排序題): take page, result, Quiz Bank page and editor. Colours and sizes come from tokens.css. */
+
+.pz h4 { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 var(--s1); }
+.pz-code-box + h4 { margin-top: var(--s2); }
+.pz-code {
+  display: block; white-space: pre-wrap; tab-size: 4; text-align: left; margin: 0;
+  font-family: var(--mono); font-size: var(--fs-md); line-height: 1.5; color: var(--text);
+}
+.pz-hint { font-size: var(--fs-sm); color: var(--muted); margin: var(--s1) 0 0; }
+
+/* ---- the program: line numbers, indent, text and slots ---- */
+.pz-code-box { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg); padding: var(--s1) 0; overflow-x: auto; }
+.pz-line { display: flex; align-items: stretch; padding: var(--s0) var(--s1) var(--s0) 0; }
+.pz-no {
+  flex: none; width: 3ch; text-align: right; margin-right: var(--s1-5); white-space: pre; padding-top: var(--s1);
+  font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.7; color: var(--muted);
+}
+.pz-body { flex: 1; min-width: 0; }
+.pz-body > .pz-text { display: block; white-space: pre-wrap; padding: var(--s1) 0; font-family: var(--mono); font-size: var(--fs-md); line-height: 1.5; }
+.pz-inline { display: flex; align-items: center; flex-wrap: nowrap; }
+.pz-inline > * { flex: none; }
+.pz-inline > .pz-text, .pz-inline > span:not([class]) { display: inline; white-space: pre; font-family: var(--mono); font-size: var(--fs-md); }
+/* One indent level is 4 characters. data-indent comes from the server or the script (no inline style). */
+.pz-body[data-indent="1"] { padding-left: 4ch; }
+.pz-body[data-indent="2"] { padding-left: 8ch; }
+.pz-body[data-indent="3"] { padding-left: 12ch; }
+.pz-body[data-indent="4"] { padding-left: 16ch; }
+.pz-body[data-indent="5"] { padding-left: 20ch; }
+.pz-body[data-indent="6"] { padding-left: 24ch; }
+.pz-body[data-indent="7"] { padding-left: 28ch; }
+.pz-body[data-indent="8"] { padding-left: 32ch; }
+.pz-body[data-indent="9"] { padding-left: 36ch; }
+.pz-body[data-indent="10"] { padding-left: 40ch; }
+
+/* ---- a filled slot, read only ---- */
+.pz-cell {
+  display: flex; gap: var(--s1); align-items: baseline; padding: var(--s0) var(--s1); margin: var(--s0) 0;
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface);
+}
+.pz-inline .pz-cell { display: inline-flex; margin: 0 var(--s0); min-width: 5ch; }
+.pz-cell .pz-text { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs-md); }
+.pz-inline .pz-cell .pz-text { white-space: pre; }
+.pz-answer, .pz-ok { border-color: var(--success-line); background: var(--success-soft); }
+.pz-ok i { color: var(--success); }
+.pz-bad { border-color: var(--danger-line); background: var(--danger-soft); }
+.pz-bad i { color: var(--danger); }
+.pz-empty { border-style: dashed; color: var(--muted); min-height: var(--tap-sm); }
+
+/* ---- take page: fragments on the left, program on the right ---- */
+.pz-play { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s3); align-items: start; margin-top: var(--s2); }
+.pz-pool { display: flex; flex-direction: column; gap: var(--s1); min-height: var(--tap); }
+.pz-fragment, .pz-filled {
+  min-height: var(--tap); padding: var(--s1) var(--s1-5); border-radius: var(--r-sm); cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-1);
+}
+.pz-fragment:hover, .pz-filled:hover { border-color: var(--primary); }
+.pz-filled { width: 100%; background: var(--primary-soft); border-color: var(--primary); }
+.pz-gap {
+  display: block; width: 100%; min-height: var(--tap); border: 2px dashed var(--border-strong); border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.pz-inline .pz-mini { display: inline-block; width: auto; min-width: 6ch; min-height: var(--tap-sm); padding: var(--s0) var(--s1); margin: 0 var(--s0); }
+.pz-drag { touch-action: none; user-select: none; cursor: grab; }
+.pz-ghost {
+  position: fixed; z-index: var(--z-toast); pointer-events: none; padding: var(--s1) var(--s1-5);
+  border: 1px solid var(--primary); border-radius: var(--r-sm); background: var(--primary-soft); box-shadow: var(--shadow-2);
+}
+.pz-over { border-color: var(--primary); background: var(--primary-soft); }
+
+/* The editor preview is half as wide as the take page. */
+.pze-side .pz-code, .pze-side .pz-no, .pze-side .pz-inline > span, .pze-side .pz-body > .pz-text { font-size: var(--fs-sm); }
+.pze-side .pz-inline .pz-mini { min-width: 4ch; padding: 0; margin: 0 1px; }
+
+/* ---- editor (question dialog) ---- */
+.qmodal.qmodal-wide { width: min(var(--page-max), 100%); }
+.pze-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); align-items: start; margin-bottom: var(--s2); }
+.pze-side { position: sticky; top: var(--s2); padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.pze-step { font-size: var(--fs-md); margin: var(--s3) 0 var(--s1); }
+.pze-first { margin-top: 0; }
+.pze-step b { color: var(--primary); }
+.pze-text { width: 100%; font-family: var(--mono); font-size: var(--fs-md); line-height: 1.5; white-space: pre; tab-size: 4; }
+.pze-row { display: flex; gap: var(--s1); align-items: center; margin-bottom: var(--s1); }
+.pze-block { justify-content: space-between; flex-wrap: wrap; padding: var(--s1) var(--s1-5); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.pze-block.pze-is-hole { border-color: var(--primary); background: var(--primary-soft); }
+.pze-tools { display: flex; gap: var(--s1); margin-left: auto; flex-wrap: wrap; }
+.pze-seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-sm); }
+.pze-seg button:focus-visible { outline-offset: -3px; }
+.pze-seg button { border: 0; background: var(--surface); padding: 0 var(--s1-5); min-height: var(--tap-sm); cursor: pointer; font: inherit; }
+.pze-seg button.on { background: var(--primary-strong); color: var(--on-primary); }
+.pze-tokens { flex-basis: 100%; white-space: pre; overflow-x: auto; user-select: none; font-family: var(--mono); font-size: var(--fs-md); }
+.pze-tok { display: inline-block; vertical-align: middle; border: 0; margin: 0; padding: var(--s0) 0; min-width: 0; line-height: 1.5; background: none; font: inherit; color: var(--text); cursor: pointer; white-space: pre; }
+button.pze-tok:hover { box-shadow: inset 0 -2px 0 var(--primary); }
+.pze-tok.pze-in { background: var(--primary-strong); color: var(--on-primary); }
+.pze-tok.pze-selecting { background: var(--focus); color: var(--text); }
+.pze-note { flex-basis: 100%; margin: 0; }
+.pze-warn { color: var(--text); font-size: var(--fs-sm); margin-top: var(--s1); }
+
+@media (max-width: 900px) { .pze-grid { grid-template-columns: minmax(0, 1fr); } .pze-side { position: static; } }
+@media (max-width: 768px) { .pz-play { grid-template-columns: minmax(0, 1fr); } }

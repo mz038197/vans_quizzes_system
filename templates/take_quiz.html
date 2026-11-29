@@ -6,6 +6,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
 {% endblock %}
 
 {% block main_class %}qz-wide{% endblock %}
@@ -134,43 +135,7 @@
             </div>
 
             {% elif question.question_type == 'parsons' %}
-            <div class="parsons-container">
-                <div class="parsons-bank">
-                    <h4>程式碼塊</h4>
-                    <div id="code-bank-{{ question.id }}">
-                        {% for label in question.code_blocks.keys() | sort %}
-                        <div class="code-block" draggable="true" data-block="{{ question.code_blocks[label] }}" data-label="{{ label }}">
-                            <div class="qz-pre">{{ question.code_blocks[label] | safe }}</div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-                <div class="parsons-target">
-                    <h4>答題區（請按正確順序排列）</h4>
-                    <div id="code-target-{{ question.id }}" class="drop-zone">
-                        {% set slots_count = question.answer_slots %}
-                        {% set slot_indents = question.slot_indents or {} %}
-                        {% for i in range(slots_count) %}
-                        {% set slot_num = (i + 1)|string %}
-                        {% set is_fixed = question.fixed_blocks and (slot_num in question.fixed_blocks) %}
-                        {% set indent_level = slot_indents.get(slot_num, 0) if slot_indents else 0 %}
-                        {% if is_fixed %}
-                            {% set fixed = question.fixed_blocks[slot_num] %}
-                            {% set fixed_indent = fixed.indent if fixed.indent is defined else 0 %}
-                            {% set indent_level = fixed_indent %}
-                        {% endif %}
-                        {% set indent_px = indent_level * 20 %}
-                        <div class="answer-slot" data-slot="{{ i + 1 }}" {% if is_fixed %}data-fixed="true"{% endif %} style="margin-left: {{ indent_px }}px;">
-                            {% if is_fixed %}
-                            <div class="fixed-code-block qz-fixed">{{ fixed.content }}</div>
-                            {% else %}
-                            <div class="slot-content">將程式碼塊拖拉到這裡</div>
-                            {% endif %}
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
+            <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ parsons.take_view(question)|tojson }}'></div>
             {% endif %}
 
             <div class="qz-nav-q">
@@ -192,6 +157,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
 <script>
 let currentQuestionIndex = 0;
 let totalQuestions = {{ questions|length }};
@@ -659,34 +625,16 @@ function toggleMultipleOption(element, questionId) {
     renderQuestionPad();
 }
 
-// ---- Parsons Puzzle drag and drop ----
+// ---- Parsons (static/js/parsons_take.js) ----
 function initializeParsons(questionElement) {
-    const parsonsContainer = questionElement.querySelector('.parsons-container');
-    if (!parsonsContainer || parsonsContainer.dataset.ready === 'true') return;
-    parsonsContainer.dataset.ready = 'true';
-
-    const questionId = questionElement.dataset.questionId;
-    const codeBlocks = parsonsContainer.querySelectorAll('.code-block');
-    const answerSlots = parsonsContainer.querySelectorAll('.answer-slot');
-
-    codeBlocks.forEach(block => {
-        block.addEventListener('dragstart', handleDragStart);
-        block.addEventListener('dragend', handleDragEnd);
+    const root = questionElement.querySelector('[data-parsons]');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+    const questionId = root.dataset.questionId;
+    ParsonsTake.mount(root, JSON.parse(root.dataset.parsons), function (slots) {
+        studentAnswers[questionId] = { slot_answers: slots };
+        renderQuestionPad();
     });
-
-    answerSlots.forEach(slot => {
-        slot.addEventListener('dragover', handleSlotDragOver);
-        slot.addEventListener('drop', e => handleSlotDrop(e, questionId));
-        slot.addEventListener('dragenter', handleSlotDragEnter);
-        slot.addEventListener('dragleave', handleSlotDragLeave);
-
-        const existingBlock = slot.querySelector('.code-block');
-        if (existingBlock) {
-            addRemoveButton(existingBlock, slot, questionId);
-        }
-    });
-
-    shuffleCodeBlocks(questionId);
 }
 
 // ---- Drop-down fill-in-the-blank ----
@@ -727,115 +675,6 @@ function saveDropdownFillblankAnswer(questionId, blankIndex, value) {
         studentAnswers[questionId] = {};
     }
     studentAnswers[questionId][`blank_${blankIndex}`] = value;
-    renderQuestionPad();
-}
-
-let draggedElement = null;
-
-function handleDragStart(e) {
-    draggedElement = e.currentTarget;
-    e.currentTarget.classList.add('dragging');
-}
-
-function handleDragEnd(e) {
-    e.currentTarget.classList.remove('dragging');
-    draggedElement = null;
-    document.querySelectorAll('.answer-slot').forEach(slot => {
-        slot.classList.remove('slot-highlight', 'drag-over');
-    });
-}
-
-function handleSlotDragOver(e) {
-    e.preventDefault();
-}
-
-function handleSlotDragEnter(e) {
-    e.preventDefault();
-    const targetSlot = e.currentTarget;
-    if (targetSlot.dataset.fixed === 'true') {
-        return;
-    }
-    if (draggedElement && !targetSlot.querySelector('.code-block')) {
-        targetSlot.classList.add('slot-highlight');
-    }
-}
-
-function handleSlotDragLeave(e) {
-    if (!e.currentTarget.contains(e.relatedTarget)) {
-        e.currentTarget.classList.remove('slot-highlight');
-    }
-}
-
-function handleSlotDrop(e, questionId) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!draggedElement) return;
-
-    const targetSlot = e.currentTarget;
-    if (targetSlot.dataset.fixed === 'true') {
-        targetSlot.classList.remove('slot-highlight');
-        UI.toast('此位置是固定的程式碼區塊，無法放置其他程式碼', 'warn');
-        return;
-    }
-    if (targetSlot.querySelector('.code-block')) {
-        targetSlot.classList.remove('slot-highlight');
-        return;
-    }
-
-    const clonedBlock = draggedElement.cloneNode(true);
-    clonedBlock.classList.remove('dragging');
-    clonedBlock.classList.add('qz-placed');
-    clonedBlock.draggable = false;
-
-    targetSlot.querySelector('.slot-content').style.display = 'none';
-    targetSlot.appendChild(clonedBlock);
-    targetSlot.classList.add('slot-occupied');
-    targetSlot.classList.remove('slot-highlight');
-
-    addRemoveButton(clonedBlock, targetSlot, questionId);
-    updateParsonsAnswer(questionId);
-}
-
-function addRemoveButton(codeBlock, slot, questionId) {
-    const removeBtn = document.createElement('button');
-    removeBtn.type = 'button';
-    removeBtn.className = 'qz-remove';
-    removeBtn.setAttribute('aria-label', '移除這個程式碼塊');
-    removeBtn.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
-    removeBtn.onclick = (e) => {
-        e.stopPropagation();
-        codeBlock.remove();
-        slot.classList.remove('slot-occupied');
-        slot.querySelector('.slot-content').style.display = 'flex';
-        updateParsonsAnswer(questionId);
-    };
-    codeBlock.appendChild(removeBtn);
-}
-
-function shuffleCodeBlocks(questionId) {
-    const bank = document.querySelector(`#code-bank-${questionId}`);
-    const blocks = Array.from(bank.children);
-    // Fisher-Yates shuffle
-    for (let i = blocks.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        bank.appendChild(blocks[j]);
-        [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
-    }
-}
-
-function updateParsonsAnswer(questionId) {
-    const targetZone = document.querySelector(`#code-target-${questionId}`);
-    const slotAnswers = {};
-    targetZone.querySelectorAll('.answer-slot').forEach(slot => {
-        if (slot.dataset.fixed === 'true') {
-            return;
-        }
-        const block = slot.querySelector('.code-block');
-        if (block) {
-            slotAnswers[slot.dataset.slot] = block.dataset.label;
-        }
-    });
-    studentAnswers[questionId] = { slot_answers: slotAnswers };
     renderQuestionPad();
 }
 

@@ -1,11 +1,13 @@
 {% extends "quiz_base.html" %}
 {% import "_ui.html" as ui %}
 {% from "_quiz_entry.html" import num %}
+{% import "_parsons.html" as pz %}
 
 {% block title %}成績單 - {{ submission.quiz_bank.title }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
 {% endblock %}
 
 {% block student_name %}{{ submission.student_name }}{% endblock %}
@@ -113,22 +115,16 @@
         </dl>
 
         {% elif question.question_type == 'parsons' %}
-        {% set fixed_blocks = question_data.get('fixed_blocks') or {} %}
-        {% set user_slots = user_answer.get('slot_answers', {}) if user_answer is mapping else {} %}
-        {% set slot_nums = range(1, (question_data.get('answer_slots') or 0) + 1) | map('string') | reject('in', fixed_blocks) | list %}
-        <dl class="qz-ab">
-            <dt>你的答案</dt>
-            {% if user_slots %}
-            <dd class="{{ 'hi' if is_correct else 'lo' }}">{% for n in slot_nums %}{{ user_slots.get(n) or '＿' }}{% if not loop.last %} → {% endif %}{% endfor %}</dd>
-            {% else %}<dd class="none">（未作答）</dd>{% endif %}
+        {% set filled = parsons.given_slots(user_answer) %}
+        <div class="pz mathjax_ignore tex2jax_ignore">
+            <h4>你的答案</h4>
+            {% if filled %}{{ pz.program(parsons.program(question_data, filled), marks=True) }}
+            {% else %}<p class="muted">（未作答）</p>{% endif %}
             {% if not is_correct %}
-            <dt>正確答案</dt>
-            <dd class="hi">{% for n in slot_nums %}{{ (question_data.get('slot_answers') or {}).get(n, '') }}{% if not loop.last %} → {% endif %}{% endfor %}</dd>
+            <h4>正確答案</h4>
+            {{ pz.program(parsons.program(question_data, parsons.answers(question_data))) }}
             {% endif %}
-        </dl>
-        {% for label in (question_data.get('code_blocks') or {}).keys() | sort %}
-        <div class="qz-ro"><b>{{ label }}</b><span class="txt">{{ question_data.code_blocks[label] | safe }}</span></div>
-        {% endfor %}
+        </div>
         {% endif %}
 
         {% if question_data.get('explanation') %}

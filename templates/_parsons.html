@@ -1,0 +1,27 @@
+{#
+  Parsons program, read only (styles: static/css/parsons.css).
+  `rows` is parsons.program(data, filled). marks=True shows ✓ or ✗ on each slot.
+#}
+{% macro program(rows, marks=False) -%}
+<div class="pz-code-box">
+    {% for row in rows %}
+    <div class="pz-line">
+        <span class="pz-no" aria-hidden="true">{{ row.numbers }}</span>
+        <div class="pz-body{{ ' pz-inline' if row.inline }}" data-indent="{{ row.indent }}">
+            {%- for part in row.parts -%}
+                {%- if part.slot is defined -%}
+                    <span class="pz-cell{% if marks %} pz-{{ part.state }}{% else %} pz-answer{% endif %}">
+                        {%- if marks -%}
+                        <i class="fas {{ 'fa-check' if part.state == 'ok' else 'fa-times' if part.state == 'bad' else 'fa-minus' }}" aria-hidden="true"></i>
+                        <span class="sr-only">{{ {'ok': '正確', 'bad': '錯誤', 'empty': '沒有填'}[part.state] }}：</span>
+                        {%- endif -%}
+                        <span class="pz-text">{{ part.text }}</span></span>
+                {%- else -%}
+                    <span class="pz-text">{{ part.text }}</span>
+                {%- endif -%}
+            {%- endfor -%}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{%- endmacro %}

@@ -171,9 +171,7 @@ def test_one_js_escape_helper(client):
 # (review fix 9): use --fs-*, --s0..--s5 (and --s1-5). Allowed: 0, 1px (borders, hairline offsets),
 # and the documented exceptions below.
 SIZE_PROP = re.compile(r'(?<![\w-])(font-size|gap|row-gap|column-gap|padding(?:-[a-z]+)*|margin(?:-[a-z]+)*)\s*:\s*([^;}]+)')
-SIZE_EXCEPTIONS = (
-    'calc(var(--indent, 0) * 20px)',  # quiz_bank.css: one Parsons indent level is 20px, as on the take page
-)
+SIZE_EXCEPTIONS = ()
 
 
 def _raw_sizes(css):
@@ -200,4 +198,4 @@ def test_stylesheets_take_sizes_from_the_tokens(path):
 
 def test_raw_size_check_catches_px_and_allows_borders():
     assert _raw_sizes('.a { font-size: 13px; padding: 0 1px 12px; margin: -1px; }') == ['font-size: 13px', 'padding: 12px']
-    assert _raw_sizes('.a { gap: var(--s1); border: 2px solid; margin-left: calc(var(--indent, 0) * 20px); }') == []
+    assert _raw_sizes('.a { gap: var(--s1); border: 2px solid; }') == []

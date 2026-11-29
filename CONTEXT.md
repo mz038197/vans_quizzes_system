@@ -16,6 +16,14 @@ _Avoid_: Exam, test paper, quiz set
 An optional duration, in minutes, that a Class Session sets for one Quiz Bank it offers: how long one Take of that Quiz Bank may last. A Quiz Bank on its own has no Time Limit; it is only the questions. When set, it applies to both fixed and practice Takes. It is separate from the Class Session's start and end, which decide when a Take may happen at all. It can change only before the Class Session starts. When unset, the Take shows Elapsed Time counting up instead of a countdown.
 _Avoid_: Exam duration, deadline, timeout (as the setting name)
 
+**Fragment** (程式片段):
+One piece of code or text that a student moves into a Slot of a Parsons question (程式碼排序題). A Fragment that is right in no Slot is a distractor (干擾片段).
+_Avoid_: Code block, tile
+
+**Slot** (空格):
+A place in the program of a Parsons question that takes one Fragment: a whole row, or a part of a line.
+_Avoid_: Blank (that is the fill-in question), drop zone
+
 **Take**:
 One in-progress answering of a Quiz Bank in one Class Session, from the moment the student can answer on screen until hand-in. The Time Limit countdown starts at the beginning of a Take; continuity across refresh is kept in the student's browser only (clearing site data may start a fresh countdown). Each Take has a Take Order fixed when the Take begins.
 _Avoid_: Attempt, session (for the answering period), exam sitting

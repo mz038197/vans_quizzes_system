@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
+{% import "_parsons.html" as pz %}
 
 {% block title %}{{ quiz_bank.title }} - 題庫管理{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz_bank.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
 {% endblock %}
 
 {% set banks_url = (teacher_nav | selectattr('area', 'equalto', 'banks') | map(attribute='url') | first) or url_for('teacher_dashboard') %}
@@ -82,36 +84,13 @@
                         {% endfor %}
                     </ol>
                     {% elif question.question_type == 'parsons' %}
-                    <div class="parsons">
-                        <div class="parsons-col">
-                            <div class="parsons-h">可選程式碼塊</div>
-                            {% for label in (data.code_blocks or {}).keys() | sort %}
-                            <div class="pblock">{{ data.code_blocks[label] | safe }}</div>
-                            {% endfor %}
-                        </div>
-                        <div class="parsons-col">
-                            <div class="parsons-h">答題區（共 {{ data.answer_slots }} 個空格）</div>
-                            {% set slot_indents = data.slot_indents or {} %}
-                            {% for i in range(1, (data.answer_slots or 0) + 1) %}
-                            {% set slot_num = i|string %}
-                            {% set correct_label = (data.slot_answers or {}).get(slot_num, '') %}
-                            {% set is_fixed = data.fixed_blocks and (slot_num in data.fixed_blocks) %}
-                            {% set indent_level = slot_indents.get(slot_num, 0) %}
-                            {% if is_fixed %}
-                                {% set fixed = data.fixed_blocks[slot_num] %}
-                                {% set indent_level = fixed.indent if fixed.indent is defined else 0 %}
-                            {% endif %}
-                            <div class="pslot" data-indent="{{ indent_level }}">
-                                {% if is_fixed %}
-                                <div class="pblock">{{ fixed.content | safe }}</div>
-                                {% elif correct_label %}
-                                <div class="pblock is-answer"><b>{{ correct_label }}</b> {{ data.code_blocks.get(correct_label, '') | safe }}</div>
-                                {% else %}
-                                <span class="muted small">（沒有設定答案）</span>
-                                {% endif %}
-                            </div>
-                            {% endfor %}
-                        </div>
+                    <div class="pz mathjax_ignore tex2jax_ignore">
+                        {{ pz.program(parsons.program(data, parsons.answers(data))) }}
+                        {% set extra = parsons.unused_fragments(data) %}
+                        {% if extra %}
+                        <h4>干擾片段</h4>
+                        {% for text in extra %}<div class="pz-cell pz-empty"><span class="pz-text">{{ text }}</span></div>{% endfor %}
+                        {% endif %}
                     </div>
                     {% endif %}
 
@@ -428,9 +407,15 @@ function hideQuestionModal() {
     resetQuestionImageState();
 }
 
+// the Parsons editor in the question dialog, and why it cannot be saved yet
+let parsonsEditor = null;
+let parsonsError = null;
+
 function handleQuestionTypeChange() {
     const type = document.getElementById('question-type').value;
     const container = document.getElementById('question-specific-content');
+    // the Parsons editor has a preview at its side, so the dialog is wide
+    document.querySelector('#question-modal .qmodal').classList.toggle('qmodal-wide', type === 'parsons');
     
     switch (type) {
         case 'single_choice':
@@ -501,48 +486,7 @@ function handleQuestionTypeChange() {
             break;
             
         case 'parsons':
-            container.innerHTML = `
-                <div class="form-group">
-                    <label>可供選擇的程式碼塊 *</label>
-                    <div class="qe-box qe-box-ok qe-mb2" id="code-blocks-container">
-                        <div class="code-block-row qe-optrow qe-mid">
-                            <span class="qe-blabel qe-blabel-plain">A</span>
-                            <textarea class="code-block-input qe-opttext qe-code" placeholder="程式碼塊內容 (支援多行)" oninput="updateAnswerSlots(); updateParsonsPreview();"></textarea>
-                            <button type="button" onclick="removeCodeBlock(this)" class="btn btn-danger qe-btn-sm">刪除</button>
-                        </div>
-                    </div>
-                    <button type="button" onclick="addCodeBlock()" class="btn btn-success qe-mb3">新增程式碼塊</button>
-                    
-                    <label>答案區空格設定 *</label>
-                    <div class="qe-box qe-box-info qe-mb2">
-                        <div class="qe-line qe-gap2 qe-mb2">
-                            <label class="qe-m0">答案區空格數量：</label>
-                            <input class="qe-num" type="number" id="answer-slots-count" min="1" value="3" onchange="updateAnswerSlots(); updateParsonsPreview();">
-                            <span class="qe-sub">（自動更新）</span>
-                            <span class="qe-status" id="parsons-completion-status"></span>
-                        </div>
-                        <div id="answer-slots-container"></div>
-                    </div>
-                    
-                    <label>即時預覽</label>
-                    <div class="qe-box qe-preview qe-mb2" id="parsons-preview-container">
-                        <p class="qe-empty">請先設定程式碼塊和答案區空格</p>
-                    </div>
-                    
-                    <p class="qe-box qe-sub qe-mt2">
-                        <strong>📝 說明：</strong><br>
-                        • 先設定所有可供選擇的程式碼塊（標記為A、B、C...）<br>
-                        • 設定答案區有多少個空格<br>
-                        • 為每個空格選擇類型：<strong>普通答案</strong>（從程式碼塊中選擇）或<strong>固定程式碼塊</strong>（直接輸入程式碼）<br>
-                        • 固定程式碼塊會在答題區固定顯示，學生無法修改<br>
-                        • 學生需要從程式碼塊中選擇並按順序拖拉到答案區對應的空格
-                    </p>
-                </div>
-            `;
-            // 初始化预览和完成度检查
-            setTimeout(() => {
-                updateAnswerSlots();
-            }, 100);
+            parsonsEditor = ParsonsEditor.create(container);
             break;
             
         default:
@@ -589,383 +533,6 @@ function addDropdownOption() {
 
 function removeDropdownOption(button) {
     button.parentNode.remove();
-}
-
-function addCodeBlock() {
-    const container = document.getElementById('code-blocks-container');
-    const blockCount = container.children.length;
-    const blockLabel = String.fromCharCode(65 + blockCount); // A, B, C...
-    const blockRow = document.createElement('div');
-    blockRow.className = 'code-block-row';
-    blockRow.classList.add('qe-optrow', 'qe-mid');
-    blockRow.innerHTML = `
-        <span class="qe-blabel">${blockLabel}</span>
-        <textarea class="code-block-input qe-opttext qe-code" placeholder="程式碼塊內容 (支援多行)" oninput="updateAnswerSlots(); updateParsonsPreview();"></textarea>
-        <button type="button" onclick="removeCodeBlock(this)" class="btn btn-danger qe-btn-sm">刪除</button>
-    `;
-    container.appendChild(blockRow);
-    updateAnswerSlots();
-    updateParsonsPreview();
-}
-
-function removeCodeBlock(button) {
-    button.parentNode.remove();
-    // 重新編號
-    const container = document.getElementById('code-blocks-container');
-    Array.from(container.children).forEach((row, index) => {
-        const labelSpan = row.querySelector('span');
-        if (labelSpan) labelSpan.textContent = String.fromCharCode(65 + index);
-        // 更新textarea的oninput事件
-        const textarea = row.querySelector('.code-block-input');
-        if (textarea) {
-            textarea.setAttribute('oninput', 'updateAnswerSlots(); updateParsonsPreview();');
-        }
-    });
-    updateAnswerSlots();
-    updateParsonsPreview();
-}
-
-function updateAnswerSlots() {
-    const slotsCount = parseInt(document.getElementById('answer-slots-count').value) || 1;
-    const container = document.getElementById('answer-slots-container');
-    
-    // 獲取所有可用的程式碼塊
-    const codeBlockInputs = document.querySelectorAll('.code-block-input');
-    const codeBlocks = Array.from(codeBlockInputs).map((input, index) => {
-        return {
-            label: String.fromCharCode(65 + index),
-            preview: input.value.substring(0, 30) + (input.value.length > 30 ? '...' : '')
-        };
-    });
-    
-    if (codeBlocks.length === 0) {
-        container.innerHTML = '<p class="danger-text qe-m0">請先添加程式碼塊</p>';
-        return;
-    }
-    
-    // 保存現有的選擇、縮排和類型
-    const currentSelections = {};
-    const currentIndents = {};
-    const currentTypes = {};
-    const currentFixedContents = {};
-    
-    container.querySelectorAll('.slot-answer-select').forEach((select) => {
-        const slotNum = select.dataset.slot;
-        currentSelections[slotNum] = select.value;
-    });
-    container.querySelectorAll('.slot-indent-input').forEach((input) => {
-        const slotNum = input.dataset.slot;
-        currentIndents[slotNum] = input.value || '0';
-    });
-    container.querySelectorAll('input[name^="slot-type-"]:checked').forEach((radio) => {
-        const slotNum = radio.name.replace('slot-type-', '');
-        currentTypes[slotNum] = radio.value;
-    });
-    container.querySelectorAll('.slot-fixed-content').forEach((textarea) => {
-        const slotNum = textarea.dataset.slot;
-        currentFixedContents[slotNum] = textarea.value;
-    });
-    
-    container.innerHTML = '';
-    
-    for (let i = 1; i <= slotsCount; i++) {
-        const slotNum = i.toString();
-        const slotType = currentTypes[slotNum] || 'answer';
-        const slotDiv = document.createElement('div');
-        slotDiv.className = 'slot-config-item';
-        slotDiv.classList.add('qe-slot');
-        
-        let slotHTML = `
-            <div class="qe-line qe-mb2">
-            <label class="qe-slot-name">空格 ${i}：</label>
-                <div class="qe-line qe-gap2">
-                    <label class="qe-line qe-pick">
-                        <input class="qe-mr0" type="radio" name="slot-type-${i}" value="answer" ${slotType === 'answer' ? 'checked' : ''} onchange="toggleSlotType('${i}'); updateParsonsPreview(); checkParsonsCompletion();">
-                        <span class="qe-fs-sm">普通答案</span>
-                    </label>
-                    <label class="qe-line qe-pick">
-                        <input class="qe-mr0" type="radio" name="slot-type-${i}" value="fixed" ${slotType === 'fixed' ? 'checked' : ''} onchange="toggleSlotType('${i}'); updateParsonsPreview(); checkParsonsCompletion();">
-                        <span class="qe-hint">固定程式碼塊</span>
-                    </label>
-                </div>
-            </div>
-        `;
-        
-        // 根據類型顯示不同的輸入控件
-        if (slotType === 'fixed') {
-            // 固定程式碼塊：顯示程式碼輸入框
-            slotHTML += `
-                <div class="slot-fixed-container" data-slot="${i}">
-                    <label class="qe-flabel">程式碼內容：</label>
-                    <textarea class="slot-fixed-content qe-field qe-code" data-slot="${i}" rows="3" placeholder="輸入固定顯示的程式碼..." oninput="updateParsonsPreview();">${currentFixedContents[i] || ''}</textarea>
-                </div>
-            `;
-        } else {
-            // 普通答案：顯示下拉選擇
-            slotHTML += `
-                <div class="slot-answer-container" data-slot="${i}">
-                    <label class="qe-flabel">選擇程式碼塊：</label>
-                    <select class="slot-answer-select qe-field qe-code" data-slot="${i}">
-                <option value="">請選擇正確答案...</option>
-        `;
-        
-        codeBlocks.forEach(block => {
-            const selected = currentSelections[i] === block.label ? 'selected' : '';
-                slotHTML += `<option value="${block.label}" ${selected}>${block.label} - ${block.preview || '(空白)'}</option>`;
-            });
-            
-            slotHTML += '</select></div>';
-        }
-        
-        // 縮排設置（兩種類型都有）
-        slotHTML += `
-            <div class="qe-line qe-mt2">
-                <label class="qe-indent-label">縮排：</label>
-                <input type="number" class="slot-indent-input qe-field qe-num" data-slot="${i}" min="0" max="10" value="${currentIndents[i] || '0'}" title="縮排級別（0-10，每個級別約20px）" onchange="updateParsonsPreview();">
-            </div>
-        `;
-        
-        slotDiv.innerHTML = slotHTML;
-        
-        // 為select添加change事件監聽
-        const selectElement = slotDiv.querySelector('.slot-answer-select');
-        if (selectElement) {
-            selectElement.addEventListener('change', function() {
-                updateParsonsPreview();
-                checkParsonsCompletion();
-            });
-        }
-        
-        container.appendChild(slotDiv);
-    }
-    
-    // 初始化预览和完成度检查
-    updateParsonsPreview();
-    checkParsonsCompletion();
-}
-
-// 切換槽位類型
-function toggleSlotType(slotNum) {
-    // 通過縮排輸入框找到對應的配置項
-    const indentInput = document.querySelector(`.slot-indent-input[data-slot="${slotNum}"]`);
-    if (!indentInput) return;
-    
-    const slotDiv = indentInput.closest('.slot-config-item');
-    if (!slotDiv) return;
-    
-    const typeRadio = slotDiv.querySelector(`input[name="slot-type-${slotNum}"]:checked`);
-    if (!typeRadio) return;
-    
-    const selectedType = typeRadio.value;
-    const answerContainer = slotDiv.querySelector('.slot-answer-container');
-    const fixedContainer = slotDiv.querySelector('.slot-fixed-container');
-    
-    if (selectedType === 'fixed') {
-        // 切換到固定程式碼塊
-        if (answerContainer) {
-            answerContainer.hidden = true;
-        }
-        if (!fixedContainer) {
-            // 創建固定程式碼塊輸入框
-            const codeBlockInputs = document.querySelectorAll('.code-block-input');
-            const codeBlocks = Array.from(codeBlockInputs).map((input, index) => {
-                return {
-                    label: String.fromCharCode(65 + index),
-                    preview: input.value.substring(0, 30) + (input.value.length > 30 ? '...' : '')
-                };
-            });
-            
-            const indentInput = slotDiv.querySelector('.slot-indent-input');
-            const indentDiv = indentInput.parentElement;
-            
-            const fixedHTML = `
-                <div class="slot-fixed-container qe-mt2" data-slot="${slotNum}">
-                    <label class="qe-flabel">程式碼內容：</label>
-                    <textarea class="slot-fixed-content qe-field qe-code" data-slot="${slotNum}" rows="3" placeholder="輸入固定顯示的程式碼..." oninput="updateParsonsPreview();"></textarea>
-        </div>
-    `;
-            indentDiv.insertAdjacentHTML('beforebegin', fixedHTML);
-        } else {
-            fixedContainer.hidden = false;
-        }
-    } else {
-        // 切換到普通答案
-        if (fixedContainer) {
-            fixedContainer.hidden = true;
-        }
-        if (!answerContainer) {
-            // 創建下拉選擇框
-            const codeBlockInputs = document.querySelectorAll('.code-block-input');
-            const codeBlocks = Array.from(codeBlockInputs).map((input, index) => {
-                return {
-                    label: String.fromCharCode(65 + index),
-                    preview: input.value.substring(0, 30) + (input.value.length > 30 ? '...' : '')
-                };
-            });
-            
-            const indentInput = slotDiv.querySelector('.slot-indent-input');
-            const indentDiv = indentInput.parentElement;
-            
-            let selectHTML = `
-                <div class="slot-answer-container qe-mt2" data-slot="${slotNum}">
-                    <label class="qe-flabel">選擇程式碼塊：</label>
-                    <select class="slot-answer-select qe-field qe-code" data-slot="${slotNum}">
-                        <option value="">請選擇正確答案...</option>
-            `;
-            
-            codeBlocks.forEach(block => {
-                selectHTML += `<option value="${block.label}">${block.label} - ${block.preview || '(空白)'}</option>`;
-            });
-            
-            selectHTML += '</select></div>';
-            indentDiv.insertAdjacentHTML('beforebegin', selectHTML);
-            
-            // 添加事件監聽
-            const selectElement = slotDiv.querySelector('.slot-answer-select');
-            if (selectElement) {
-                selectElement.addEventListener('change', function() {
-                    updateParsonsPreview();
-                    checkParsonsCompletion();
-                });
-            }
-        } else {
-            answerContainer.hidden = false;
-        }
-    }
-}
-
-// 注意：addFixedBlock 和 removeFixedBlock 函數已移除
-// 固定程式碼塊現在直接在答案槽位設置中管理
-
-// 實時預覽答案區效果
-function updateParsonsPreview() {
-    const previewContainer = document.getElementById('parsons-preview-container');
-    if (!previewContainer) return;
-    
-    const codeBlockInputs = document.querySelectorAll('.code-block-input');
-    const slotConfigItems = document.querySelectorAll('.slot-config-item');
-    
-    // 收集程式碼塊
-    const codeBlocks = {};
-    Array.from(codeBlockInputs).forEach((input, index) => {
-        const label = String.fromCharCode(65 + index);
-        const content = input.value.trim();
-        if (content) {
-            codeBlocks[label] = content;
-        }
-    });
-    
-    if (Object.keys(codeBlocks).length === 0 || slotConfigItems.length === 0) {
-        previewContainer.innerHTML = '<p class="qe-empty">請先設定程式碼塊和答案區空格</p>';
-        return;
-    }
-    
-    // 生成預覽HTML
-    let previewHTML = '<div class="qe-pv">';
-    previewHTML += '<h4 class="qe-pv-h">答題區預覽</h4>';
-    
-    Array.from(slotConfigItems).forEach((item) => {
-        const indentInput = item.querySelector('.slot-indent-input');
-        const slotNum = indentInput ? indentInput.dataset.slot : '';
-        if (!slotNum) return;
-        
-        const indentLevel = indentInput ? (parseInt(indentInput.value) || 0) : 0;
-        const indentStep = Math.max(0, Math.min(10, indentLevel));
-        
-        // 獲取類型
-        const typeRadio = item.querySelector(`input[name="slot-type-${slotNum}"]:checked`);
-        const slotType = typeRadio ? typeRadio.value : 'answer';
-        
-        previewHTML += '<div class="qe-line qe-mb1">';
-        previewHTML += `<span class="qe-pv-name">空格 ${slotNum}：</span>`;
-        previewHTML += `<div class="qe-pv-slot" data-indent="${indentStep}">`;
-        
-        if (slotType === 'fixed') {
-            const fixedContent = item.querySelector('.slot-fixed-content')?.value.trim() || '';
-            if (fixedContent) {
-                const preview = fixedContent.substring(0, 50) + (fixedContent.length > 50 ? '...' : '');
-                previewHTML += `<span class="qe-pv-fixed">${preview}</span>`;
-                previewHTML += '<span class="qe-pv-tag">[固定]</span>';
-            } else {
-                previewHTML += '<span class="qe-pv-empty">未輸入程式碼</span>';
-            }
-        } else {
-            const answerSelect = item.querySelector('.slot-answer-select');
-            const selectedAnswer = answerSelect ? answerSelect.value : '';
-            if (selectedAnswer && codeBlocks[selectedAnswer]) {
-                const preview = codeBlocks[selectedAnswer].substring(0, 50) + (codeBlocks[selectedAnswer].length > 50 ? '...' : '');
-                previewHTML += `<span class="qe-pv-code">${preview}</span>`;
-                previewHTML += `<span class="qe-pv-tag is-ok">[${selectedAnswer}]</span>`;
-            } else {
-                previewHTML += '<span class="qe-pv-empty">未設定</span>';
-            }
-        }
-        
-        previewHTML += '</div>';
-        previewHTML += '</div>';
-    });
-    
-    previewHTML += '</div>';
-    previewContainer.innerHTML = previewHTML;
-}
-
-// 檢查完成度
-function checkParsonsCompletion() {
-    const statusElement = document.getElementById('parsons-completion-status');
-    if (!statusElement) return;
-    
-    const codeBlockInputs = document.querySelectorAll('.code-block-input');
-    const slotConfigItems = document.querySelectorAll('.slot-config-item');
-    
-    // 計算已設定的答案和固定區塊數量
-    let answeredCount = 0;
-    let fixedCount = 0;
-    const missingSlots = [];
-    
-    Array.from(slotConfigItems).forEach((item) => {
-        const indentInput = item.querySelector('.slot-indent-input');
-        const slotNum = indentInput ? indentInput.dataset.slot : '';
-        if (!slotNum) return;
-        
-        const typeRadio = item.querySelector(`input[name="slot-type-${slotNum}"]:checked`);
-        const slotType = typeRadio ? typeRadio.value : 'answer';
-        
-        if (slotType === 'fixed') {
-            const fixedContent = item.querySelector('.slot-fixed-content')?.value.trim();
-            if (fixedContent) {
-                fixedCount++;
-            } else {
-                missingSlots.push(slotNum);
-            }
-        } else {
-            const answerSelect = item.querySelector('.slot-answer-select');
-            const answer = answerSelect ? answerSelect.value : '';
-            if (answer) {
-                answeredCount++;
-            } else {
-                missingSlots.push(slotNum);
-            }
-        }
-    });
-    
-    const totalSlots = slotConfigItems.length;
-    const codeBlocksCount = Array.from(codeBlockInputs).filter(input => input.value.trim()).length;
-    const completedSlots = answeredCount + fixedCount;
-    
-    // 更新狀態顯示
-    if (codeBlocksCount < 2) {
-        statusElement.textContent = '⚠️ 至少需要2個程式碼塊';
-        statusElement.classList.remove('is-ok');
-        statusElement.classList.add('is-warn');
-    } else if (completedSlots < totalSlots) {
-        statusElement.textContent = `⚠️ 還有 ${totalSlots - completedSlots} 個空格未設定（空格：${missingSlots.join(', ')}）`;
-        statusElement.classList.remove('is-ok');
-        statusElement.classList.add('is-warn');
-    } else {
-        statusElement.textContent = '✓ 所有空格已設定完成';
-        statusElement.classList.remove('is-warn');
-        statusElement.classList.add('is-ok');
-    }
 }
 
 // 下拉選單填空題型函數
@@ -1134,65 +701,12 @@ function collectFormData() {
             questionData.blanks = blanksData;
             break;
             
-        case 'parsons':
-            const codeBlockInputs = document.querySelectorAll('.code-block-input');
-            const slotConfigItems = document.querySelectorAll('.slot-config-item');
-            
-            // 收集所有程式碼塊，使用標籤(A, B, C...)作為key
-            const codeBlocks = {};
-            Array.from(codeBlockInputs).forEach((input, index) => {
-                const label = String.fromCharCode(65 + index);
-                const content = input.value.trim();
-                if (content) {
-                    codeBlocks[label] = content;
-                }
-            });
-            
-            // 收集答案區空格的正確答案、縮排和固定區塊
-            const slotAnswers = {};
-            const slotIndents = {};
-            const fixedBlocks = {};
-            
-            // 遍歷每個槽位配置
-            Array.from(slotConfigItems).forEach((item) => {
-                const slotNumber = item.querySelector('.slot-indent-input')?.dataset.slot;
-                if (!slotNumber) return;
-                
-                // 獲取類型
-                const typeRadio = item.querySelector(`input[name="slot-type-${slotNumber}"]:checked`);
-                const slotType = typeRadio ? typeRadio.value : 'answer';
-                
-                // 獲取縮排
-                const indentInput = item.querySelector('.slot-indent-input');
-                const indentLevel = indentInput ? (parseInt(indentInput.value) || 0) : 0;
-                slotIndents[slotNumber] = indentLevel;
-                
-                if (slotType === 'fixed') {
-                    // 固定程式碼塊
-                    const fixedContent = item.querySelector('.slot-fixed-content')?.value.trim();
-                    if (fixedContent) {
-                        fixedBlocks[slotNumber] = {
-                            content: fixedContent,
-                            display_label: false,
-                            indent: indentLevel
-                        };
-                    }
-                } else {
-                    // 普通答案
-                    const answerSelect = item.querySelector('.slot-answer-select');
-                    const answer = answerSelect ? answerSelect.value : '';
-                    if (answer) {
-                        slotAnswers[slotNumber] = answer;
-                    }
-                }
-            });
-            
-            questionData.code_blocks = codeBlocks; // {A: "code1", B: "code2", C: "code3"}
-            questionData.answer_slots = slotConfigItems.length; // 答案區空格數量
-            questionData.slot_answers = slotAnswers; // {1: "A", 3: "B"} - 不包含固定區塊的位置
-            questionData.slot_indents = slotIndents; // {1: 0, 2: 1, 3: 2} 縮排級別（包含所有槽位）
-            questionData.fixed_blocks = fixedBlocks; // {2: {content: "...", display_label: false, indent: 1}}
+        case 'parsons': {
+            const parsonsResult = parsonsEditor.read();
+            parsonsError = parsonsResult.error || null;
+            Object.assign(questionData, parsonsResult.data || {});
             break;
+        }
     }
 
     // Always send explanation intent: set when non-empty, omit when cleared so
@@ -1291,61 +805,10 @@ function validateFormData(data) {
             break;
             
         case 'parsons':
-            if (!data.question_data.code_blocks || Object.keys(data.question_data.code_blocks).length < 2) {
-                UI.toast('❌ 至少需要2個程式碼塊才能建立程式碼排序題', 'warn');
+            if (parsonsError) {
+                UI.toast(parsonsError, 'warn');
                 return false;
             }
-            
-            // 檢查是否所有空格都有設定（普通答案或固定程式碼塊）
-            const totalSlots = data.question_data.answer_slots;
-            const answeredSlots = data.question_data.slot_answers || {};
-            const fixedBlocks = data.question_data.fixed_blocks || {};
-            
-            // 找出缺少設定的空格
-            const missingSlots = [];
-            for (let i = 1; i <= totalSlots; i++) {
-                const slotNum = i.toString();
-                if (!answeredSlots[slotNum] && !fixedBlocks[slotNum]) {
-                    missingSlots.push(slotNum);
-                }
-            }
-            
-            if (missingSlots.length > 0) {
-                const missingList = missingSlots.join('、');
-                UI.toast(`❌ 以下空格尚未設定：空格 ${missingList}\n\n請為每個空格選擇「普通答案」或「固定程式碼塊」。`, 'warn');
-                // 高亮顯示缺少設定的空格
-                setTimeout(() => {
-                    missingSlots.forEach(slotNum => {
-                        const indentInput = document.querySelector(`.slot-indent-input[data-slot="${slotNum}"]`);
-                        if (indentInput) {
-                            const slotItem = indentInput.closest('.slot-config-item');
-                            if (slotItem) {
-                                slotItem.classList.add('is-error');
-                                slotItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                setTimeout(() => {
-                                    slotItem.classList.remove('is-error');
-                                }, 3000);
-                            }
-                        }
-                    });
-                }, 100);
-                return false;
-            }
-            
-            // 檢查固定程式碼塊是否有內容
-            const emptyFixedBlocks = [];
-            Object.keys(fixedBlocks).forEach(slotNum => {
-                const fixed = fixedBlocks[slotNum];
-                if (!fixed.content || !fixed.content.trim()) {
-                    emptyFixedBlocks.push(slotNum);
-                }
-            });
-            
-            if (emptyFixedBlocks.length > 0) {
-                UI.toast(`❌ 以下固定程式碼塊未輸入內容：空格 ${emptyFixedBlocks.join('、')}\n\n請輸入固定程式碼塊的內容。`, 'warn');
-                return false;
-            }
-            
             break;
     }
     
@@ -1498,107 +961,7 @@ async function editQuestion(questionId) {
                     break;
                     
                 case 'parsons':
-                    // 清空現有程式碼塊
-                    const codeBlocksContainer = document.getElementById('code-blocks-container');
-                    codeBlocksContainer.innerHTML = '';
-                    
-                    let codeBlocks = data.code_blocks || {};
-                    let answerSlots = data.answer_slots || Object.keys(data.code_blocks).length;
-                    let slotAnswers = data.slot_answers || {};
-                    let slotIndents = data.slot_indents || {};
-                    let fixedBlocks = data.fixed_blocks || {};
-                    
-                    // 添加程式碼塊
-                    const labels = Object.keys(codeBlocks).sort();
-                    labels.forEach((label, index) => {
-                        const blockRow = document.createElement('div');
-                        blockRow.className = 'code-block-row';
-                        blockRow.classList.add('qe-optrow', 'qe-mid');
-                        blockRow.innerHTML = `
-                            <span class="qe-blabel">${label}</span>
-                            <textarea class="code-block-input qe-opttext qe-code" placeholder="程式碼塊內容 (支援多行)" oninput="updateAnswerSlots(); updateParsonsPreview();">${codeBlocks[label]}</textarea>
-                            <button type="button" onclick="removeCodeBlock(this)" class="btn btn-danger qe-btn-sm">刪除</button>
-                        `;
-                        codeBlocksContainer.appendChild(blockRow);
-                    });
-                    
-                    // 設定答案區空格數量
-                    document.getElementById('answer-slots-count').value = answerSlots;
-                    
-                    // 更新答案區空格（會自動使用slotAnswers填充）
-                    setTimeout(() => {
-                        updateAnswerSlots();
-                        
-                        // 設定每個空格的類型和內容
-                        setTimeout(() => {
-                            // 先設定固定區塊
-                            Object.keys(fixedBlocks).forEach(slotNum => {
-                                const fixed = fixedBlocks[slotNum];
-                                const typeRadio = document.querySelector(`input[name="slot-type-${slotNum}"][value="fixed"]`);
-                                if (typeRadio) {
-                                    typeRadio.checked = true;
-                                    toggleSlotType(slotNum);
-                                    
-                                    // 設定固定程式碼內容
-                                    setTimeout(() => {
-                                        const fixedContent = document.querySelector(`.slot-fixed-content[data-slot="${slotNum}"]`);
-                                        if (fixedContent) {
-                                            fixedContent.value = fixed.content || '';
-                                        }
-                                        
-                                        // 設定縮排
-                                        const indentInput = document.querySelector(`.slot-indent-input[data-slot="${slotNum}"]`);
-                                        if (indentInput && fixed.indent !== undefined) {
-                                            indentInput.value = fixed.indent;
-                                        }
-                                        
-                                        updateParsonsPreview();
-                                        checkParsonsCompletion();
-                                    }, 50);
-                                }
-                            });
-                            
-                            // 設定普通答案
-                        Object.keys(slotAnswers).forEach(slotNum => {
-                                // 確保類型是普通答案
-                                const typeRadio = document.querySelector(`input[name="slot-type-${slotNum}"][value="answer"]`);
-                                if (typeRadio) {
-                                    typeRadio.checked = true;
-                                    toggleSlotType(slotNum);
-                                    
-                                    setTimeout(() => {
-                            const select = document.querySelector(`.slot-answer-select[data-slot="${slotNum}"]`);
-                            if (select) {
-                                select.value = slotAnswers[slotNum];
-                            }
-                                        
-                                        // 設定縮排
-                                        const indentInput = document.querySelector(`.slot-indent-input[data-slot="${slotNum}"]`);
-                                        if (indentInput && slotIndents[slotNum] !== undefined) {
-                                            indentInput.value = slotIndents[slotNum];
-                                        }
-                                        
-                                        updateParsonsPreview();
-                                        checkParsonsCompletion();
-                                    }, 50);
-                                }
-                            });
-                            
-                            // 設定其他空格的縮排（如果沒有設定答案或固定區塊）
-                            Object.keys(slotIndents).forEach(slotNum => {
-                                if (!fixedBlocks[slotNum] && !slotAnswers[slotNum]) {
-                                    const indentInput = document.querySelector(`.slot-indent-input[data-slot="${slotNum}"]`);
-                                    if (indentInput) {
-                                        indentInput.value = slotIndents[slotNum];
-                                    }
-                                }
-                            });
-                            
-                            updateParsonsPreview();
-                            checkParsonsCompletion();
-                        }, 100);
-                    }, 100);
-                    
+                    parsonsEditor.load(question);
                     break;
             }
         }
@@ -2005,6 +1368,8 @@ document.addEventListener('DOMContentLoaded', function() {
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
+<script src="{{ url_for('static', filename='js/parsons_editor.js') }}"></script>
 <script>const QUESTION_TYPE_NAMES = {{ question_type_names | tojson }};</script>
 <script src="{{ url_for('static', filename='js/md_drop.js') }}"></script>
 <script src="{{ url_for('static', filename='js/md_preview.js') }}"></script>

@@ -28,6 +28,7 @@ from practice_utils import (
 from time_display import format_wall_clock_utc8
 from page_nav import register_page_nav
 import folder_cover
+import parsons
 import teacher_stats
 import class_session_rules
 import grade_stats
@@ -110,6 +111,7 @@ QUESTION_TYPE_NAMES = {
     'parsons': '程式碼排序題',
 }
 app.jinja_env.globals['question_type_names'] = QUESTION_TYPE_NAMES
+app.jinja_env.globals['parsons'] = parsons  # Parsons rows for the templates
 
 @app.template_global()
 def quiz_mode_label(quiz_mode):
@@ -627,6 +629,9 @@ def validate_question_data_payload(raw_data):
     normalized = normalize_question_data(payload)
     if had_image and 'image' not in normalized:
         return None, '圖片格式不支援或超過 2MB'
+    parsons_error = parsons.data_error(normalized)
+    if parsons_error:
+        return None, parsons_error
     return normalized, None
 
 def get_practice_session_key(take_key):
@@ -737,38 +742,7 @@ def grade_question(question, user_answer, points=None):
         return points if user_answer_clean == correct_answer else 0
 
     if question.question_type == 'parsons':
-        if 'slot_answers' in question_data and isinstance(user_answer, dict) and 'slot_answers' in user_answer:
-            correct_slot_answers = question_data.get('slot_answers', {})
-            user_slot_answers = user_answer.get('slot_answers', {})
-            fixed_blocks = question_data.get('fixed_blocks', {})
-            correct_slot_answers_filtered = {
-                slot: label for slot, label in correct_slot_answers.items()
-                if slot not in fixed_blocks
-            }
-            for slot_num, correct_label in correct_slot_answers_filtered.items():
-                if user_slot_answers.get(str(slot_num)) != correct_label:
-                    return 0
-            return points if len(user_slot_answers) == len(correct_slot_answers_filtered) else 0
-
-        if 'correct_order' in question_data:
-            correct_order = question_data.get('correct_order', [])
-            user_order = []
-            if isinstance(user_answer, dict) and 'order' in user_answer:
-                user_order = user_answer['order'] if isinstance(user_answer['order'], list) else []
-            elif isinstance(user_answer, dict) and 'slot_answers' in user_answer:
-                slot_answers = user_answer['slot_answers']
-                sorted_slots = sorted([int(k) for k in slot_answers.keys()])
-                user_order = [slot_answers[str(slot)] for slot in sorted_slots]
-            elif isinstance(user_answer, dict):
-                for i in range(1, len(correct_order) + 1):
-                    if str(i) in user_answer:
-                        user_order.append(user_answer[str(i)])
-                    elif i in user_answer:
-                        user_order.append(user_answer[i])
-            elif isinstance(user_answer, list):
-                user_order = user_answer
-            if len(user_order) == len(correct_order) and all(a == b for a, b in zip(user_order, correct_order)):
-                return points
+        return points if parsons.is_correct(question_data, user_answer) else 0
 
     return 0
 
@@ -1386,6 +1360,12 @@ def manage_questions(quiz_bank_id):
             }
             if q.question_data:
                 question_data['question_data'] = json.loads(q.question_data)
+                if q.question_type == 'parsons':
+                    # the editor loads rows, so that only parsons.py reads the stored shapes
+                    stored = question_data['question_data']
+                    question_data['parsons_rows'] = parsons.rows(stored)
+                    question_data['parsons_answers'] = parsons.answers(stored)
+                    question_data['parsons_unused'] = parsons.unused_fragments(stored)
             questions_data.append(question_data)
         return jsonify(questions_data)
     

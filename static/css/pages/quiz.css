@@ -16,38 +16,6 @@
 .option:hover { border-color: var(--primary-hover); background: var(--primary-soft); }
 .option.selected { border-color: var(--primary); background: var(--primary-soft); }
 
-/* Parsons puzzle */
-.parsons-container { display: flex; gap: var(--s4); margin-top: var(--s2); }
-.parsons-bank, .parsons-target {
-  flex: 1; border: 2px dashed var(--border); border-radius: var(--r); padding: var(--s2); min-height: 300px; background: var(--bg);
-}
-.parsons-target { border-color: var(--primary); background: var(--primary-soft); }
-.parsons-bank h4, .parsons-target h4 { font-size: var(--fs-md); font-weight: 600; color: var(--muted); margin: 0 0 var(--s2); }
-.parsons-target h4 { color: var(--primary); }
-.code-block {
-  display: block; position: relative; margin: var(--s0) 0; padding: var(--s1) var(--s2); border-radius: var(--r-sm);
-  background: var(--text); color: var(--border); font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.4; tab-size: 4;
-  cursor: move; user-select: none; box-shadow: var(--shadow-1); overflow-x: auto; word-wrap: normal; word-break: keep-all;
-  transition: transform var(--ease), box-shadow var(--ease);
-}
-.code-block:hover { transform: translateY(-2px); }
-.code-block.dragging { opacity: .5; transform: rotate(5deg); }
-.answer-slot {
-  position: relative; display: flex; align-items: center; min-height: 60px; margin: var(--s1) 0; padding: var(--s1);
-  border: 2px dashed var(--border-strong); border-radius: var(--r); background: var(--surface); transition: all var(--ease);
-}
-.answer-slot:hover, .answer-slot.slot-highlight { border-color: var(--primary); background: var(--primary-soft); }
-.answer-slot.slot-highlight { transform: scale(1.02); }
-.answer-slot.slot-occupied { border: 2px solid var(--success); background: var(--success-soft); }
-.answer-slot.drag-over { border-color: var(--success); background: var(--success-soft); transform: scale(1.05); }
-.answer-slot[data-fixed="true"] { cursor: not-allowed; }
-.answer-slot[data-fixed="true"]:hover { transform: none; }
-.slot-content { flex: 1; display: flex; align-items: center; min-height: 40px; color: var(--muted); font-style: italic; }
-.answer-slot .code-block { margin: 0; width: 100%; cursor: default; }
-.answer-slot .code-block:hover { transform: none; }
-.drop-zone.drag-over { background: var(--primary-soft); border-color: var(--primary); }
-.fixed-code-block { font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.4; }
-
 /* Dropdown fill-in */
 .dropdown-fillblank-container { padding: var(--s2); background: var(--bg); border-radius: var(--r); margin: var(--s2) 0; }
 .fillblank-text { line-height: 2; font-size: var(--fs-md); }
@@ -59,8 +27,6 @@
 .fillblank-text select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 
 @media (max-width: 768px) {
-  .parsons-container { flex-direction: column; }
-  .parsons-bank, .parsons-target { min-height: 200px; }
 }
 
 /* ===== Start page ===== */
@@ -139,18 +105,6 @@
 .qz-q .option-text { padding-left: 0; font-size: var(--fs-md) !important; line-height: 1.5 !important; min-width: 0; }
 .qz-q .qz-answer { min-height: 48px; font-size: var(--fs-md); }
 .qz-q .fillblank-text select { min-height: var(--tap-sm); font-family: var(--mono); }
-.qz-q .parsons-bank h4, .qz-q .parsons-target h4 { text-align: center; margin-bottom: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
-.qz-pre { white-space: pre-wrap; }
-.qz-fixed {
-  flex: 1; width: 100%; padding: var(--s1) var(--s2); border-radius: var(--r-sm);
-  background: var(--text); color: var(--on-primary); white-space: pre-wrap; pointer-events: none; user-select: none;
-}
-.qz-placed { position: relative; display: block; width: 100%; overflow: auto; padding: var(--s1) calc(var(--s4) + var(--s0)) var(--s1) var(--s2); line-height: 1.4; word-break: keep-all; }
-.qz-remove {
-  position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;
-  border: 0; background: var(--danger); color: var(--on-primary); display: grid; place-items: center; font-size: var(--fs-xs);
-}
-.qz-remove:hover { background: var(--danger-hover); }
 .qz-nav-q { display: flex; justify-content: space-between; gap: var(--s1); margin-top: var(--s3); }
 .qz-backdrop { display: none; }
 
