@@ -90,7 +90,7 @@
 .qz-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--s1); flex-wrap: wrap; color: var(--muted); font-size: var(--fs-sm); margin-bottom: var(--s2); }
 .qz-meta .btn { min-height: var(--tap-sm); }
 .review-flag-btn.on { border-color: var(--warning); color: var(--warning); background: var(--warning-soft); }
-.qz-q .question-text { font-size: var(--fs-lg); font-weight: 500; line-height: 1.6; white-space: pre-wrap; margin-bottom: var(--s3); overflow-x: auto; }
+.qz-q .question-text { font-family: var(--mono); font-size: var(--fs-lg); font-weight: 500; line-height: 1.6; white-space: pre-wrap; margin-bottom: var(--s3); overflow-x: auto; }
 .qz-q .options-container { display: grid; gap: var(--s1); }
 .qz-q .option {
   display: flex; align-items: center; gap: var(--s1-5); margin: 0;
@@ -181,7 +181,7 @@
 .qz-rv.ok .st { color: var(--success); }
 .qz-rv.bad .st { color: var(--danger); }
 .qz-flagpill { color: var(--warning); background: var(--warning-soft); border-radius: var(--r-sm); padding: 1px var(--s1); font-size: var(--fs-xs); }
-.qz-rv .q { font-weight: 500; margin-bottom: var(--s1); white-space: pre-wrap; overflow-x: auto; }
+.qz-rv .q { font-family: var(--mono); font-weight: 500; margin-bottom: var(--s1); white-space: pre-wrap; overflow-x: auto; }
 .qz-ro {
   display: flex; align-items: flex-start; gap: var(--s1); border: 1px solid var(--border); border-radius: var(--r-sm);
   padding: var(--s1) var(--s1-5); margin-top: var(--s1); font-size: var(--fs-sm);
