@@ -135,7 +135,7 @@
             </div>
 
             {% elif question.question_type == 'parsons' %}
-            <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ parsons.take_view(question)|tojson }}'></div>
+            <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ question.parsons|tojson }}'></div>
             {% endif %}
 
             <div class="qz-nav-q">

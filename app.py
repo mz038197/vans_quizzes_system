@@ -22,7 +22,7 @@ from practice_utils import (
     normalize_review_flag_ids,
     parse_review_flag_ids,
     questions_in_id_order,
-    serialize_question,
+    take_question,
     validate_category_ratios,
 )
 from time_display import format_wall_clock_utc8
@@ -554,9 +554,10 @@ def effective_points_map(questions, scoring_mode='explicit', total_points=100):
 
 
 def build_questions_data(questions, points_map=None):
+    """The question list of the fixed and the practice take page: only the whitelisted fields (#33)."""
     result = []
     for question in questions:
-        data = serialize_question(question)
+        data = take_question(question)
         if points_map is not None and question.id in points_map:
             data['points'] = points_map[question.id]
         result.append(data)

@@ -1,6 +1,8 @@
 import json
 import random
 
+import parsons
+
 
 def get_category_ratios(quiz_bank):
     if not quiz_bank.category_ratios:
@@ -157,17 +159,36 @@ def draw_practice_questions(quiz_bank, questions):
     return selected, warnings
 
 
-def serialize_question(question):
+TAKE_FIELDS = {
+    'single_choice': ('options',),
+    'multiple_choice': ('options',),
+    'dropdown': ('options',),
+    'dropdown_fillblank': ('fillblank_text',),
+}
+
+
+def take_question(question):
+    """What the take page may have of one question: no correct answer, no explanation (#33).
+
+    The take page reads only these fields, and the browser can see all of them.
+    """
+    stored = json.loads(question.question_data) if question.question_data else {}
     data = {
         'id': question.id,
-        'title': question.title,
-        'question_text': question.question_text,
         'question_type': question.question_type,
+        'question_text': question.question_text,
         'points': question.points,
-        'category': question.category or '',
     }
-    if question.question_data:
-        data.update(json.loads(question.question_data))
+    if stored.get('image'):
+        data['image'] = stored['image']
+    for field in TAKE_FIELDS.get(question.question_type, ()):
+        if field in stored:
+            data[field] = stored[field]
+    if question.question_type == 'dropdown_fillblank':
+        data['blanks'] = [{'options': blank.get('options') or []} for blank in stored.get('blanks') or []
+                          if isinstance(blank, dict)]
+    if question.question_type == 'parsons':
+        data['parsons'] = parsons.take_view(stored)
     return data
 
 
