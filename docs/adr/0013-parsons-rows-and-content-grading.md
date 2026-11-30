@@ -17,4 +17,4 @@ A Submission stores labels. So when the Teacher saves the question again, a labe
 - A Fragment that is right in two Slots is offered twice, because a Fragment moves from the list into a Slot.
 - In the editor, the buttons for single words are smaller than 44 px (an accepted exception, as for ADR 0012): the words of a code line must stay together.
 - The old Submissions of a question are shown with the question as it is now, as before.
-- What the take page gets for each question is a separate task (issue #33).
+- The take page names each Fragment by an identifier, not by its label (issue #33). The identifier is a keyed hash of the Take, the question and the label. At hand-in the server turns each identifier back into its label before grading and before it stores the Submission, and it still accepts a hand-in with labels.

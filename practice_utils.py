@@ -159,11 +159,29 @@ def draw_practice_questions(quiz_bank, questions):
     return selected, warnings
 
 
+def _options(stored, key):
+    return {'options': stored['options']} if 'options' in stored else {}
+
+
+def _fill_blanks(stored, key):
+    """A blank that is not a dict keeps its place with no options, so the later blanks do not move."""
+    data = {'fillblank_text': stored['fillblank_text']} if 'fillblank_text' in stored else {}
+    data['blanks'] = [{'options': (blank.get('options') or []) if isinstance(blank, dict) else []}
+                      for blank in stored.get('blanks') or []]
+    return data
+
+
+def _parsons(stored, key):
+    return {'parsons': parsons.take_view(stored, key)}
+
+
+# The fields of each question type that the take page gets, besides the common fields.
 TAKE_FIELDS = {
-    'single_choice': ('options',),
-    'multiple_choice': ('options',),
-    'dropdown': ('options',),
-    'dropdown_fillblank': ('fillblank_text',),
+    'single_choice': _options,
+    'multiple_choice': _options,
+    'dropdown': _options,
+    'dropdown_fillblank': _fill_blanks,
+    'parsons': _parsons,
 }
 
 
@@ -173,7 +191,7 @@ def take_question(question, secret, take_key):
     The take page reads only these fields, and the browser can see all of them.
     Parsons fragments are named by identifiers from `secret` and `take_key` (#35).
     """
-    stored = json.loads(question.question_data) if question.question_data else {}
+    stored = question.stored_data()
     data = {
         'id': question.id,
         'question_type': question.question_type,
@@ -182,14 +200,9 @@ def take_question(question, secret, take_key):
     }
     if stored.get('image'):
         data['image'] = stored['image']
-    for field in TAKE_FIELDS.get(question.question_type, ()):
-        if field in stored:
-            data[field] = stored[field]
-    if question.question_type == 'dropdown_fillblank':
-        data['blanks'] = [{'options': blank.get('options') or []} for blank in stored.get('blanks') or []
-                          if isinstance(blank, dict)]
-    if question.question_type == 'parsons':
-        data['parsons'] = parsons.take_view(stored, (secret, take_key, question.id))
+    fields = TAKE_FIELDS.get(question.question_type)
+    if fields:
+        data.update(fields(stored, parsons.fragment_key(secret, take_key, question.id)))
     return data
 
 

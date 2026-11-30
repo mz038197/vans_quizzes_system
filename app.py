@@ -157,6 +157,10 @@ class Question(db.Model):
     quiz_bank_id = db.Column(db.Integer, db.ForeignKey('quiz_bank.id'), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    def stored_data(self):
+        """`question_data` as a dict: an empty dict when the question has none."""
+        return json.loads(self.question_data) if self.question_data else {}
+
 class Submission(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     student_name = db.Column(db.String(100), nullable=False)
@@ -700,7 +704,7 @@ def create_questions_for_bank(quiz_bank_id, questions_data, start_order=1):
         db.session.add(question)
 
 def grade_question(question, user_answer, points=None):
-    question_data = json.loads(question.question_data) if question.question_data else {}
+    question_data = question.stored_data()
     if points is None:
         points = question.points
 
@@ -1717,13 +1721,7 @@ def submit_quiz(code):
         take_order = resolve_fixed_take_order_for_submit(entry.take_key, bank_ids)
         questions = questions_in_id_order(bank_questions, take_order)
 
-    # Parsons identifiers become labels before grading and before the Submission is stored (#35).
-    if isinstance(answers, dict):
-        for question in questions:
-            if question.question_type == 'parsons' and str(question.id) in answers:
-                stored = json.loads(question.question_data) if question.question_data else {}
-                key = (app.config['SECRET_KEY'], entry.take_key, question.id)
-                answers[str(question.id)] = parsons.labels_of(stored, answers[str(question.id)], key)
+    answers = parsons.hand_in_labels(questions, answers, app.config['SECRET_KEY'], entry.take_key)
 
     scoring_mode, scoring_total = get_bank_scoring(quiz_bank)
     points_map = effective_points_map(questions, scoring_mode, scoring_total)

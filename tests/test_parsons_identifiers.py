@@ -7,6 +7,8 @@ import html
 import json
 import re
 
+import pytest
+
 import app as app_module
 from conftest import live_code, make_bank, make_class_session
 
@@ -78,15 +80,29 @@ def test_a_reload_gives_the_same_identifiers(client):
     assert again == first
 
 
-def _hand_in(client, question_id, slots):
+def _send(client, question_id, answer):
     response = client.post(f'/api/quiz/{live_code(client)}/submit', json={
         'student_name': '學生甲', 'quiz_bank_id': client._ids['quiz_bank_id'],
-        'answers': {str(question_id): {'slot_answers': slots}},
+        'answers': {str(question_id): answer},
     })
     assert response.status_code == 200, response.get_data(as_text=True)
+    return response.get_json()
+
+
+def _stored(sent, question_id):
     with app_module.app.app_context():
-        submission = app_module.db.session.get(app_module.Submission, response.get_json()['submission_id'])
+        submission = app_module.db.session.get(app_module.Submission, sent['submission_id'])
         return submission.score, json.loads(submission.answers)[str(question_id)]
+
+
+def _hand_in(client, question_id, slots):
+    return _stored(_send(client, question_id, {'slot_answers': slots}), question_id)
+
+
+def _marks(client, result_url):
+    page = client.get(result_url)
+    assert page.status_code == 200, page.status_code
+    return re.findall(r'class="pz-cell pz-(ok|bad|empty)"', page.get_data(as_text=True))
 
 
 def _right_identifiers(view):
@@ -123,3 +139,41 @@ def test_an_unknown_identifier_counts_as_an_empty_slot(client):
 
     assert score == 5
     assert stored == {'slot_answers': DATA['slot_answers']}
+
+
+def test_result_page_shows_a_hand_in_with_identifiers_as_the_right_fragments(client):
+    question_id = _add(client._ids['quiz_bank_id'])
+    view = _view(client.get(f'/quiz/{live_code(client)}'), question_id)
+    names = _right_identifiers(view)
+
+    sent = _send(client, question_id, {'slot_answers': names})
+
+    assert _marks(client, sent['result_url']) == ['ok'] * 4
+    page = client.get(sent['result_url']).get_data(as_text=True)
+    assert not any(name in page for name in names.values())
+
+
+def test_an_old_ordered_list_of_labels_is_stored_as_slot_labels(client):
+    question_id = _add(client._ids['quiz_bank_id'])
+
+    score, stored = _stored(_send(client, question_id, ['A', 'B', 'C', 'D']), question_id)
+
+    assert score == 5
+    assert stored == {'slot_answers': DATA['slot_answers']}
+
+
+@pytest.mark.parametrize('old, marks', [
+    (['A', 'B', 'C', 'D'], ['ok'] * 4),
+    ({'order': ['A', 'B']}, ['ok', 'ok', 'empty', 'empty']),
+    ({'1': 'A', '2': 'B'}, ['ok', 'ok', 'empty', 'empty']),
+    ({'slot_answers': {'1': 'A', '2': 'C'}}, ['ok', 'bad', 'empty', 'empty']),
+])
+def test_result_page_still_reads_an_old_stored_hand_in(client, old, marks):
+    question_id = _add(client._ids['quiz_bank_id'])
+    sent = _send(client, question_id, {})
+    with app_module.app.app_context():
+        submission = app_module.db.session.get(app_module.Submission, sent['submission_id'])
+        submission.answers = json.dumps({str(question_id): old})
+        app_module.db.session.commit()
+
+    assert _marks(client, sent['result_url']) == marks

@@ -99,3 +99,19 @@ def test_practice_take_page_has_no_correct_answer_and_no_explanation(client):
     draw = client.post(f'/api/quiz/{code}/draw', json={'student_name': 'Student A'})
     assert draw.status_code == 200, draw.get_json()
     _assert_no_answers(_page(client.get(draw.get_json()['redirect'])))
+
+
+def test_a_broken_blank_keeps_its_place_so_later_blanks_do_not_move(client):
+    bank_id = make_bank('Broken Blank')
+    with app_module.app.app_context():
+        app_module.db.session.add(app_module.Question(
+            title='B', question_text='Fill', question_type='dropdown_fillblank', points=1,
+            order_index=0, quiz_bank_id=bank_id, category='基礎',
+            question_data=json.dumps({'fillblank_text': '{{1}} {{2}}',
+                                      'blanks': ['junk', {'options': ['m', 'n'], 'correct_answer': 'n'}]}),
+        ))
+        app_module.db.session.commit()
+
+    sent = _sent_questions(_page(client.get(f"/quiz/{make_class_session({'quiz_bank_id': bank_id})}")))
+
+    assert sent[0]['blanks'] == [{'options': []}, {'options': ['m', 'n']}]
