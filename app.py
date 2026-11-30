@@ -553,11 +553,11 @@ def effective_points_map(questions, scoring_mode='explicit', total_points=100):
     return points_map
 
 
-def build_questions_data(questions, points_map=None):
+def build_questions_data(questions, take_key, points_map=None):
     """The question list of the fixed and the practice take page: only the whitelisted fields (#33)."""
     result = []
     for question in questions:
-        data = take_question(question)
+        data = take_question(question, app.config['SECRET_KEY'], take_key)
         if points_map is not None and question.id in points_map:
             data['points'] = points_map[question.id]
         result.append(data)
@@ -1257,7 +1257,7 @@ def take_quiz(code):
     questions, _take_order = load_fixed_take_questions(entry.take_key, quiz_bank.id)
     scoring_mode, scoring_total = get_bank_scoring(quiz_bank)
     points_map = effective_points_map(questions, scoring_mode, scoring_total)
-    questions_data = build_questions_data(questions, points_map)
+    questions_data = build_questions_data(questions, entry.take_key, points_map)
     return render_template('take_quiz.html', questions=questions_data, is_practice=False, **entry.page_context())
 
 @app.route('/quiz/<code>/play')
@@ -1277,7 +1277,7 @@ def play_quiz(code):
         loaded = Question.query.filter(Question.id.in_(session_data['question_ids'])).all()
         questions = questions_in_id_order(loaded, session_data['question_ids'])
         points_map = effective_points_map(questions, scoring_mode, scoring_total)
-        questions_data = build_questions_data(questions, points_map)
+        questions_data = build_questions_data(questions, entry.take_key, points_map)
         return render_template(
             'take_quiz.html',
             questions=questions_data,
@@ -1288,7 +1288,7 @@ def play_quiz(code):
 
     questions, _take_order = load_fixed_take_questions(entry.take_key, quiz_bank.id)
     points_map = effective_points_map(questions, scoring_mode, scoring_total)
-    questions_data = build_questions_data(questions, points_map)
+    questions_data = build_questions_data(questions, entry.take_key, points_map)
     return render_template('take_quiz.html', questions=questions_data, is_practice=False, **entry.page_context())
 
 
@@ -1716,6 +1716,14 @@ def submit_quiz(code):
         bank_ids = [q.id for q in bank_questions]
         take_order = resolve_fixed_take_order_for_submit(entry.take_key, bank_ids)
         questions = questions_in_id_order(bank_questions, take_order)
+
+    # Parsons identifiers become labels before grading and before the Submission is stored (#35).
+    if isinstance(answers, dict):
+        for question in questions:
+            if question.question_type == 'parsons' and str(question.id) in answers:
+                stored = json.loads(question.question_data) if question.question_data else {}
+                key = (app.config['SECRET_KEY'], entry.take_key, question.id)
+                answers[str(question.id)] = parsons.labels_of(stored, answers[str(question.id)], key)
 
     scoring_mode, scoring_total = get_bank_scoring(quiz_bank)
     points_map = effective_points_map(questions, scoring_mode, scoring_total)

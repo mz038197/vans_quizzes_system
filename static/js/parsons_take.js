@@ -1,5 +1,6 @@
 // Parsons questions on the take page: fragments move into the slots by a tap, a key or a drag.
-//   ParsonsTake.mount(root, view, onChange)  view = {lines, fragments} from parsons.take_view
+//   ParsonsTake.mount(root, view, onChange)  view = {lines, fragments: [{id, text}]} from parsons.take_view;
+//                                            the hand-in sends {slot: id}, and the server turns an id into its label
 //   ParsonsTake.preview(root, view)          the same picture with nothing to press (question editor)
 (function () {
     function el(tag, cls, text) {
@@ -10,7 +11,7 @@
     }
 
     function mount(root, view, onChange, still) {
-        const fragments = view.fragments.map(t => ({ label: t.label, text: t.text }));
+        const fragments = view.fragments.map(t => ({ id: t.id, text: t.text }));
         if (!still) {
             for (let i = fragments.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
@@ -23,10 +24,10 @@
         const firstEmpty = () => slots.find(slot => place[slot] === undefined) || null;
 
         function commit(focusSlot) {
-            const labels = {};
-            Object.keys(place).forEach(slot => { labels[slot] = fragments[place[slot]].label; });
+            const names = {};
+            Object.keys(place).forEach(slot => { names[slot] = fragments[place[slot]].id; });
             render(focusSlot);
-            if (onChange) onChange(labels);
+            if (onChange) onChange(names);
         }
 
         // Put a fragment in a slot. `from` is the slot it comes from, or null for the list.

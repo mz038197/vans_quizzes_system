@@ -167,10 +167,11 @@ TAKE_FIELDS = {
 }
 
 
-def take_question(question):
+def take_question(question, secret, take_key):
     """What the take page may have of one question: no correct answer, no explanation (#33).
 
     The take page reads only these fields, and the browser can see all of them.
+    Parsons fragments are named by identifiers from `secret` and `take_key` (#35).
     """
     stored = json.loads(question.question_data) if question.question_data else {}
     data = {
@@ -188,7 +189,7 @@ def take_question(question):
         data['blanks'] = [{'options': blank.get('options') or []} for blank in stored.get('blanks') or []
                           if isinstance(blank, dict)]
     if question.question_type == 'parsons':
-        data['parsons'] = parsons.take_view(stored)
+        data['parsons'] = parsons.take_view(stored, (secret, take_key, question.id))
     return data
 
 

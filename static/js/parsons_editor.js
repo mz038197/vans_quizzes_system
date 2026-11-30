@@ -259,7 +259,7 @@
             const data = toData();
             const { lines, texts } = layout();
             const extras = distractors.filter(d => d.trim());
-            const fragments = texts.concat(extras).sort().map(text => ({ label: '', text }));
+            const fragments = texts.concat(extras).sort().map(text => ({ id: '', text }));
             const box = el('div');
             preview.replaceChildren(box);
             ParsonsTake.preview(box, { lines, fragments });

@@ -81,7 +81,7 @@ def test_take_page_gives_rows_and_fragments_but_no_answers_to_the_player(client)
 
     assert view['lines'][2] == {'indent': 1, 'parts': [{'slot': '3'}]}
     assert view['lines'][3] == {'indent': 0, 'parts': ['print("<done>")']}
-    assert sorted(t['label'] for t in view['fragments']) == ['A', 'B', 'C', 'D', 'E']
+    assert sorted(t['text'] for t in view['fragments']) == ['else:', 'else:', 'if a<b:', 'total = 0', 'while <x>:']
     assert set(view) == {'lines', 'fragments'}
 
 
@@ -96,7 +96,7 @@ def test_a_fragment_that_fills_two_slots_is_offered_twice(client):
 
     view = _take_view(client, _add(client, data))
 
-    assert sorted(t['label'] for t in view['fragments']) == ['A', 'A', 'B']
+    assert sorted(t['text'] for t in view['fragments']) == ['x', 'x', 'y']
 
 
 # ---- grading ----

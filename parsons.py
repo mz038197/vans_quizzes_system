@@ -7,9 +7,16 @@ The student puts a fragment in each slot. Two stored shapes give the same rows:
 - `lines`: [{indent, parts: [text | {"slot": "1"}]}], for a row with a slot inside it.
 
 Both have `code_blocks` {label: fragment} and `slot_answers` {slot: label}.
+
+The take page names a fragment by an identifier, not by its label (#33). `key` is
+(secret key, Take key, question id). The identifier is a keyed hash of the key and the label.
 """
 
+import hashlib
+import hmac
+
 MAX_INDENT = 10
+IDENTIFIER_LENGTH = 8
 
 
 def rows(data):
@@ -39,17 +46,49 @@ def answers(data):
     return {str(number): label for number, label in enumerate(data.get('correct_order') or [], 1)}
 
 
-def take_view(data):
+def identifier(key, label):
+    """The name of a fragment on the take page: 8 hex characters, so it never looks like a label."""
+    secret, take_key, question_id = key
+    if isinstance(secret, str):
+        secret = secret.encode()
+    message = '\x1f'.join((str(take_key), str(question_id), str(label))).encode()
+    return hmac.new(secret, message, hashlib.sha256).hexdigest()[:IDENTIFIER_LENGTH]
+
+
+def take_view(data, key=None):
     """What the take page may have: the rows and the fragments, not which fragment is right.
 
+    With `key`, each fragment has its identifier as `id`, and the list is in identifier order.
+    Without `key` (print and previews), `id` is the label.
     A fragment that is right in two slots is offered twice, because a fragment moves from the list to a slot.
     """
     right = answers(data)
     used = [right.get(slot) for slot in slots(data)]
-    fragments = [{'label': label, 'text': text}
-                 for label, text in sorted((data.get('code_blocks') or {}).items())
-                 for _ in range(max(1, used.count(label)))]
+    name = (lambda label: identifier(key, label)) if key else (lambda label: label)
+    fragments = sorted(({'id': name(label), 'text': text}
+                        for label, text in (data.get('code_blocks') or {}).items()
+                        for _ in range(max(1, used.count(label)))), key=lambda fragment: fragment['id'])
     return {'lines': rows(data), 'fragments': fragments}
+
+
+def labels_of(data, user_answer, key):
+    """The hand-in with each identifier turned back into its label, as a Submission stores it.
+
+    A label from an older page stays. A value that is neither counts as an empty slot.
+    A hand-in of labels only comes back as it was.
+    """
+    blocks = data.get('code_blocks') or {}
+    sent = _sent_slots(user_answer)
+    if all(isinstance(value, str) and value in blocks for value in sent.values()):
+        return user_answer
+    by_name = {identifier(key, label): label for label in blocks}
+    labels = {}
+    for slot, value in sent.items():
+        if isinstance(value, str) and value in blocks:
+            labels[slot] = value
+        elif isinstance(value, str) and value in by_name:
+            labels[slot] = by_name[value]
+    return {'slot_answers': labels}
 
 
 def given_slots(user_answer):
