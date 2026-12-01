@@ -21,7 +21,7 @@ One piece of code or text that a student moves into a Slot of a Parsons question
 _Avoid_: Code block, tile
 
 **Slot** (空格):
-A place in the program of a Parsons question that takes one Fragment: a whole row, or a part of a line.
+A place in a program that the student fills: a whole row, or a part of a line. In a Parsons question (程式碼排序題) a Slot takes one Fragment. In a 下拉選單填空題 a Slot has its own options, and the student picks one of them.
 _Avoid_: Blank (that is the fill-in question), drop zone
 
 **Take**:
