@@ -98,7 +98,7 @@
         </dl>
 
         {% elif question.question_type == 'dropdown_fillblank' %}
-        {% if dropdown_fill.is_legacy(question_data) %}
+        {% if dropdown_fill.is_disabled(question_data) %}
         {{ ui.note(dropdown_fill.DISABLED, 'warn') }}
         {% else %}
         {% set filled = dropdown_fill.given_slots(user_answer) %}

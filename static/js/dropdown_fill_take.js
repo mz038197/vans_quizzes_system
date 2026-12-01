@@ -3,13 +3,9 @@
 //                                         onChange gets {slot: option text}, which the hand-in sends as slot_answers
 //   FillTake.preview(root, view)          the same picture for the question editor; a pick there is not kept
 // Every text goes through textContent or new Option(), so option text such as a < b stays plain text.
+// Uses ProgramRows.el (program_rows.js).
 (function () {
-    function el(tag, cls, text) {
-        const node = document.createElement(tag);
-        if (cls) node.className = cls;
-        if (text !== undefined) node.textContent = text;
-        return node;
-    }
+    const el = (...args) => window.ProgramRows.el(...args);
 
     const PICK = '請選擇';
 

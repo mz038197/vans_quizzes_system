@@ -32,12 +32,20 @@ def test_take_view_has_the_rows_and_sorted_options_but_no_answer():
     }
 
 
-# ---- legacy ----
+def test_take_view_rows_have_only_the_indent_and_text_or_slot_parts():
+    view = dropdown_fill.take_view(DATA)
 
-def test_the_old_shape_is_legacy_and_has_no_take_view():
-    assert dropdown_fill.is_legacy(LEGACY)
-    assert dropdown_fill.is_legacy({})
-    assert not dropdown_fill.is_legacy(DATA)
+    assert [sorted(row) for row in view['lines']] == [['indent', 'parts']] * 3
+    assert all(isinstance(part, str) or part == {'slot': part['slot']} for row in view['lines'] for part in row['parts'])
+
+
+# ---- disabled ----
+
+def test_the_old_shape_and_bad_data_are_disabled_and_have_no_take_view():
+    assert dropdown_fill.is_disabled(LEGACY)
+    assert dropdown_fill.is_disabled({})
+    assert dropdown_fill.is_disabled({'lines': 'x', 'slots': {}})
+    assert not dropdown_fill.is_disabled(DATA)
     assert dropdown_fill.take_view(LEGACY) is None
 
 
@@ -59,6 +67,9 @@ def test_a_slot_needs_two_unique_non_empty_options_that_contain_the_answer():
     bad_items = [
         {'answer': 'int', 'options': ['int']},                  # one option
         {'answer': 'int', 'options': ['int', 'int']},           # not unique
+        {'answer': 'int', 'options': ['int', 'int ']},          # the same after the outer spaces go
+        {'answer': 'a b', 'options': ['a b', ' a b']},          # the same after the outer spaces go
+        {'answer': 'int', 'options': ['int', 'str'], 'note': 'x'},  # a key that is not answer or options
         {'answer': 'int', 'options': ['int', '  ']},            # empty option
         {'answer': 'int', 'options': ['str', 'list']},          # answer not offered
         {'answer': '', 'options': ['', 'str']},                 # empty answer
@@ -68,6 +79,22 @@ def test_a_slot_needs_two_unique_non_empty_options_that_contain_the_answer():
     ]
     for item in bad_items:
         assert dropdown_fill.data_error(_with_slot(item)) == dropdown_fill.INVALID, item
+
+
+def test_an_option_can_have_spaces_inside_it():
+    assert dropdown_fill.data_error(_with_slot({'answer': 'a  b', 'options': ['a  b', 'a b']})) is None
+
+
+def test_the_new_shape_with_the_old_keys_is_refused():
+    for key, value in [('fillblank_text', 'x = {{1}}'), ('blanks', [])]:
+        assert dropdown_fill.data_error(dict(DATA, **{key: value})) == dropdown_fill.INVALID, key
+
+
+def test_rows_parts_and_slot_parts_have_no_other_keys():
+    item = {'answer': 'int', 'options': ['int', 'str']}
+    for row in [{'indent': 0, 'parts': [{'slot': '1', 'answer': 'int'}]},
+                {'indent': 0, 'parts': [{'slot': '1'}], 'answer': 'int'}]:
+        assert dropdown_fill.data_error({'lines': [row], 'slots': {'1': item}}) == dropdown_fill.INVALID, row
 
 
 def test_the_slots_in_the_rows_and_the_slot_list_must_match():
@@ -130,8 +157,8 @@ def test_program_with_the_answers_is_all_ok():
 
 # ---- print ----
 
-def test_plain_shows_each_slot_as_a_numbered_line_and_keeps_the_indent():
-    assert dropdown_fill.plain(DATA) == '___1___\nx = ___2___(input())\n    print(x)'
+def test_pdf_text_shows_each_slot_as_a_numbered_line_and_keeps_the_indent():
+    assert dropdown_fill.pdf_text(DATA) == '___1___\nx = ___2___(input())\n    print(x)'
 
 
 def test_print_slots_list_the_number_options_and_answer_in_program_order():

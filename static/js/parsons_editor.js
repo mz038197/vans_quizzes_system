@@ -2,15 +2,12 @@
 //   const editor = ParsonsEditor.create(container);
 //   editor.load(question)  an existing question from the API (parsons_rows, parsons_answers, parsons_unused)
 //   editor.read()          {data} to save, or {error}
+// Uses ProgramRows (program_rows.js) for the paste rules and the DOM helpers.
 (function () {
     // block = { text: the lines without the block's own indent, indent: level, student: the whole block is a slot,
     //           holes: [[from, to]] character ranges, only for a one-line block with slots inside it }
     const TOKEN = /\s+|"[^"]*"|'[^']*'|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?|==|!=|<=|>=|\+=|-=|\*=|\/=|\*\*|\/\/|./gu;
-    const MAX_INDENT = 10;
-
-    const spaces = n => ' '.repeat(4 * Math.max(0, n));
-    const leading = line => line.match(/^ */)[0].length;
-    const untab = line => line.replace(/\t/g, '    ').replace(/\s+$/, '');
+    const { MAX_INDENT, spaces, leading, normalize, el, button, step } = window.ProgramRows;
     const fullLines = block => block.text.split('\n').map(l => (l ? spaces(block.indent) + l : ''));
     const hasHoles = b => !!(b.holes && b.holes.length);
 
@@ -20,15 +17,6 @@
         const indent = Math.min(MAX_INDENT, Math.floor((Number.isFinite(least) ? least : 0) / 4));
         const text = lines.map(l => (l ? l.slice(4 * indent) : '')).join('\n');
         return { text, indent, student };
-    }
-
-    // Pasted code can use 4 spaces or 2 spaces for a level. Make every level 4 spaces.
-    // Spaces that are not a whole level stay in the line (for example " * " in a comment).
-    function normalize(code) {
-        const lines = code.replace(/\r\n?/g, '\n').split('\n').map(untab);
-        const steps = lines.filter(l => l).map(leading).filter(n => n > 1);
-        const unit = steps.every(n => n % 4 === 0) ? 4 : steps.every(n => n % 2 === 0) ? 2 : Math.min(...steps);
-        return lines.map(l => (l ? spaces(Math.floor(leading(l) / unit)) + ' '.repeat(leading(l) % unit) + l.trimStart() : ''));
     }
 
     // The blocks for the edited text, from the blocks before the edit.
@@ -142,19 +130,6 @@
         return { slots: forSlot.map(fill), extras: forExtra.map(fill) };
     }
 
-    function el(tag, cls, text) {
-        const node = document.createElement(tag);
-        if (cls) node.className = cls;
-        if (text !== undefined) node.textContent = text;
-        return node;
-    }
-    function button(cls, text, onTap, label) {
-        const node = el('button', cls, text);
-        node.type = 'button';
-        if (label) node.setAttribute('aria-label', label);
-        node.addEventListener('click', onTap);
-        return node;
-    }
     function area(value, rows, label, onInput) {
         const node = el('textarea', 'pze-text mono');
         node.value = value;
@@ -164,12 +139,6 @@
         node.addEventListener('input', () => onInput(node.value));
         return node;
     }
-    function step(n, text, first) {
-        const h = el('h3', 'pze-step' + (first ? ' pze-first' : ''));
-        h.append(el('b', null, String(n)), ' ' + text);
-        return h;
-    }
-
     function create(container) {
         let blocks = [];
         let distractors = [];

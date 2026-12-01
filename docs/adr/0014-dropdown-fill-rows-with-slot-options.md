@@ -5,7 +5,7 @@ A 下拉選單填空題 (`dropdown_fillblank`) is now a program in rows, as a Pa
     {"lines": [{"indent": 0, "parts": ["x = ", {"slot": "1"}, "(input())"]}],
      "slots": {"1": {"answer": "int", "options": ["int", "str", "list"]}}}
 
-`dropdown_fill.py` is the only Python reader of this shape. The Teacher pastes the program and selects text in it to make a Slot; the correct option is that text.
+`dropdown_fill.py` is the only Python reader of this shape. It and `parsons.py` share the row rules in `program_rows.py`. Rows, parts and Slots have no other keys. The options of a Slot must be different and not empty after their outer spaces are removed; spaces inside an option stay. The Teacher pastes the program and selects text in it to make a Slot; the correct option is that text.
 
 ## The old format is dropped, not converted
 

@@ -65,6 +65,27 @@ def test_create_refuses_the_old_format_and_bad_slots(auth_client):
     assert one_option.status_code == 400
 
 
+def test_create_and_update_refuse_the_new_shape_with_the_old_keys(auth_client):
+    question_id = _add(auth_client, GOOD)
+    mixed = dict(GOOD, fillblank_text='x = {{1}}', blanks=[{'options': ['m', 'n'], 'correct_answer': 'n'}])
+
+    created = auth_client.post(f"/api/quiz-bank/{auth_client._ids['quiz_bank_id']}/questions", json=_payload(mixed))
+    updated = auth_client.put(f'/api/question/{question_id}', json=_payload(mixed))
+
+    assert (created.status_code, updated.status_code) == (400, 400)
+    with app_module.app.app_context():
+        assert 'blanks' not in app_module.db.session.get(app_module.Question, question_id).stored_data()
+
+
+def test_create_refuses_options_that_differ_only_in_outer_spaces(auth_client):
+    bad = json.loads(json.dumps(GOOD))
+    bad['slots']['1']['options'] = ['n = 0', 'n = 0 ']
+
+    response = auth_client.post(f"/api/quiz-bank/{auth_client._ids['quiz_bank_id']}/questions", json=_payload(bad))
+
+    assert response.status_code == 400
+
+
 def test_update_refuses_the_old_format_and_keeps_the_question(auth_client):
     question_id = _add(auth_client, GOOD)
 
@@ -107,7 +128,9 @@ def test_practice_take_page_has_the_same_view(client):
 
     page = _html(client.get(draw.get_json()['redirect']))
 
-    assert _take_view(page, question_id)['slots']['2'] == {'options': ['"small"', 'a < b', 'x & y']}
+    view = _take_view(page, question_id)
+    assert view['slots']['2'] == {'options': ['"small"', 'a < b', 'x & y']}
+    assert 'answer' not in json.dumps(view)
 
 
 # ---- hand-in and result ----

@@ -15,7 +15,7 @@ fragment_key(secret key, Take key, question id). The identifier is a keyed hash 
 import hashlib
 import hmac
 
-MAX_INDENT = 10
+import program_rows
 IDENTIFIER_LENGTH = 8
 
 
@@ -36,7 +36,7 @@ def rows(data):
 
 
 def slots(data):
-    return [part['slot'] for row in rows(data) for part in row['parts'] if isinstance(part, dict)]
+    return program_rows.slot_names(rows(data))
 
 
 def answers(data):
@@ -161,32 +161,13 @@ def program(data, filled):
     """
     blocks = data.get('code_blocks') or {}
     right = answers(data)
-    result = []
-    line = 1
-    for row in rows(data):
-        parts = []
-        height = 1
-        for part in row['parts']:
-            if isinstance(part, dict):
-                label = filled.get(part['slot'])
-                text = blocks.get(label)
-                if text is None:
-                    state = 'empty'
-                else:
-                    state = 'ok' if _same(data, label, right.get(part['slot'])) else 'bad'
-                parts.append({'slot': part['slot'], 'text': text or '', 'state': state})
-            else:
-                text = part
-                parts.append({'text': part})
-            height = max(height, len((text or '').split('\n')))
-        result.append({
-            'indent': min(MAX_INDENT, max(0, int(row.get('indent') or 0))),
-            'numbers': '\n'.join(str(n) for n in range(line, line + height)),
-            'parts': parts,
-            'inline': len(row['parts']) > 1,
-        })
-        line += height
-    return result
+
+    def fill(slot):
+        label = filled.get(slot)
+        text = blocks.get(label)
+        return text, text is not None and _same(data, label, right.get(slot))
+
+    return program_rows.program(rows(data), fill)
 
 
 def plain(data, filled):
@@ -220,20 +201,7 @@ def data_error(data):
         if not isinstance(data.get('answer_slots', 0), int) or not isinstance(fixed, dict):
             return message
         return None if all(isinstance(block, dict) for block in fixed.values()) else message
-    if not isinstance(lines, list):
-        return message
-    seen = []
-    for row in lines:
-        if not isinstance(row, dict) or not isinstance(row.get('indent'), int) or not isinstance(row.get('parts'), list):
-            return message
-        for part in row['parts']:
-            if isinstance(part, dict):
-                if not isinstance(part.get('slot'), str):
-                    return message
-                seen.append(part['slot'])
-            elif not isinstance(part, str):
-                return message
-    if not seen or len(seen) != len(set(seen)) or set(seen) != set(right):
+    if not program_rows.rows_ok(lines, right):
         return message
     if any(label not in blocks for label in right.values()):
         return message

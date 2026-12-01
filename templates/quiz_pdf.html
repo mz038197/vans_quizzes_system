@@ -674,12 +674,12 @@
                     
                 {% elif question.question_type == 'dropdown_fillblank' %}
                     <!-- 下拉選單填空題 (ADR 0014) -->
-                    {% if dropdown_fill.is_legacy(question.data or {}) %}
+                    {% if dropdown_fill.is_disabled(question.data or {}) %}
                     <div class="answer-box"><strong>{{ dropdown_fill.DISABLED }}</strong></div>
                     {% else %}
                     {% set fill_slots = dropdown_fill.print_slots(question.data) %}
                     <div class="dropdown-section">
-                        <pre class="dropdown-text">{{ dropdown_fill.plain(question.data) }}</pre>
+                        <pre class="dropdown-text">{{ dropdown_fill.pdf_text(question.data) }}</pre>
                         <div class="dropdown-options">
                             {% for slot in fill_slots %}
                             <div class="dropdown-option-row">

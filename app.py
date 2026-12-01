@@ -1118,10 +1118,10 @@ def manage_quiz_bank(quiz_bank_id):
     if tab not in MANAGE_TABS:
         tab = MANAGE_TABS[0]
 
-    # 下拉選單填空題 in the old shape (ADR 0014): the Teacher sees which ones to delete.
+    # 下拉選單填空題 that pages cannot use, mostly the old shape (ADR 0014): the Teacher sees which ones to delete.
     disabled_questions = [
         (number, question) for number, question in enumerate(questions, 1)
-        if question.question_type == 'dropdown_fillblank' and dropdown_fill.is_legacy(question.stored_data())
+        if question.question_type == 'dropdown_fillblank' and dropdown_fill.is_disabled(question.stored_data())
     ]
 
     return render_template(

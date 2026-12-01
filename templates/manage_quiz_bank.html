@@ -82,7 +82,7 @@
                     <div class="qsub">選項：{{ (data.options or []) | join('、') }}</div>
                     <div class="ans"><i class="fas fa-check" aria-hidden="true"></i> 正確答案：{{ data.correct_answer }}</div>
                     {% elif question.question_type == 'dropdown_fillblank' %}
-                    {% if dropdown_fill.is_legacy(data) %}
+                    {% if dropdown_fill.is_disabled(data) %}
                     {{ ui.note(dropdown_fill.DISABLED, 'warn') }}
                     {% else %}
                     <div class="pz mathjax_ignore tex2jax_ignore">
@@ -1228,6 +1228,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
+<script src="{{ url_for('static', filename='js/program_rows.js') }}"></script>
 <script src="{{ url_for('static', filename='js/parsons_editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_editor.js') }}"></script>
