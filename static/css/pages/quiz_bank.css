@@ -16,7 +16,7 @@
 .qi .meta .pts { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); }
 .chip-none { border-style: dashed; }
 .qi .txt { font-weight: 600; }
-.qi .qtext, .qi .qcode {
+.qi .qtext {
   white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: var(--fs-sm);
   background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s1) var(--s1);
 }
@@ -25,8 +25,6 @@
 .qi .opts { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s0); font-size: var(--fs-sm); }
 .qi .opts li { display: flex; gap: var(--s1); align-items: baseline; color: var(--muted); white-space: pre-wrap; }
 .qi .opts li.is-correct { color: var(--success); font-weight: 500; }
-.qi .blanks { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s0); }
-.qi .blanks li { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .qi .expl { font-size: var(--fs-sm); background: var(--primary-soft); border-radius: var(--r-sm); padding: var(--s1) var(--s1); white-space: pre-wrap; }
 .qi .acts { display: flex; gap: var(--s0); }
 
@@ -174,7 +172,6 @@
 .qmodal .qe-mt1 { margin-top: var(--s1); }
 .qmodal .qe-mt2 { margin-top: var(--s2); }
 .qmodal .qe-mb1 { margin-bottom: var(--s1); }
-.qmodal .qe-mb2 { margin-bottom: var(--s2); }
 .qmodal .qe-mb3 { margin-bottom: var(--s3); }
 .qmodal .qe-mr0 { margin-right: var(--s0); }
 .qmodal .qe-mr1 { margin-right: var(--s1); }
@@ -183,23 +180,17 @@
 
 /* text */
 .qmodal .qe-hint { color: var(--primary); font-size: var(--fs-sm); }
-.qmodal .qe-sub { color: var(--muted); font-size: var(--fs-sm); }
 .qmodal .qe-fs-sm { font-size: var(--fs-sm); }
 
 /* option rows: textarea + "correct" check + delete button */
 .qmodal .qe-optrow { display: flex; gap: var(--s1); margin-bottom: var(--s1); }
-.qmodal .qe-optrow.qe-mid { align-items: center; }
 .qmodal .qe-opttext { flex: 1; min-height: 60px; }
 .qmodal .qe-check { margin: 0; display: flex; align-items: center; }
 .qmodal .qe-btn-sm { padding: var(--s0) var(--s1); }
 
 /* fields with their own border */
-.qmodal .qe-field { width: 100%; padding: var(--s1); border: 1px solid var(--border); border-radius: var(--r-sm); }
 
 /* boxes */
-.qmodal .qe-box { background: var(--bg); padding: var(--s2); border-radius: var(--r); }
-.qmodal .qe-card { border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s2); margin-bottom: var(--s2); background: var(--surface); }
-.qmodal .qe-card-h { margin: 0 0 var(--s2) 0; color: var(--text); }
 
 /* Parsons: answer slot settings */
 

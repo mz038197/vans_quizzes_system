@@ -418,15 +418,17 @@ function hideQuestionModal() {
     resetQuestionImageState();
 }
 
-// the Parsons editor in the question dialog, and why it cannot be saved yet
+// the Parsons and 下拉選單填空題 editors in the question dialog, and why the question cannot be saved yet
 let parsonsEditor = null;
 let parsonsError = null;
+let fillEditor = null;
+let fillError = null;
 
 function handleQuestionTypeChange() {
     const type = document.getElementById('question-type').value;
     const container = document.getElementById('question-specific-content');
-    // the Parsons editor has a preview at its side, so the dialog is wide
-    document.querySelector('#question-modal .qmodal').classList.toggle('qmodal-wide', type === 'parsons');
+    // these editors have a preview at their side, so the dialog is wide
+    document.querySelector('#question-modal .qmodal').classList.toggle('qmodal-wide', type === 'parsons' || type === 'dropdown_fillblank');
     
     switch (type) {
         case 'single_choice':
@@ -478,22 +480,7 @@ function handleQuestionTypeChange() {
             break;
             
         case 'dropdown_fillblank':
-            container.innerHTML = `
-                <div class="form-group">
-                    <label>填空題目文字 *</label>
-                    <textarea class="qe-field" id="fillblank-text" rows="3" placeholder="請輸入題目文字，使用 {{ '{{}}' }} 標記需要填空的位置。例如：程式設計中，{{ '{{}}' }} 是一種控制結構，用來執行 {{ '{{}}' }} 操作。"></textarea>
-                    <p class="qe-sub qe-mt1">使用 {{ '{{}}' }} 標記填空位置，系統會自動為每個 {{ '{{}}' }} 生成對應的下拉選單</p>
-                </div>
-                
-                <div class="form-group">
-                    <label>空格選項設定</label>
-                    <div class="qe-box" id="blanks-container">
-                        <p class="muted qe-mb2">請先在上方文字中使用 {{ '{{}}' }} 標記填空位置，然後點擊下方按鈕解析空格</p>
-                        <button type="button" onclick="parseBlanks()" class="btn btn-primary qe-mb2">解析空格</button>
-                        <div id="blanks-options-container"></div>
-                    </div>
-                </div>
-            `;
+            fillEditor = FillEditor.create(container);
             break;
             
         case 'parsons':
@@ -543,64 +530,6 @@ function addDropdownOption() {
 }
 
 function removeDropdownOption(button) {
-    button.parentNode.remove();
-}
-
-// 下拉選單填空題型函數
-function parseBlanks() {
-    const fillblankText = document.getElementById('fillblank-text').value;
-    const container = document.getElementById('blanks-options-container');
-    
-    // 找出所有 {{ '{{}}' }} 標記
-    const blanks = fillblankText.match(/\{\{[^}]*\}\}/g) || [];
-    
-    if (blanks.length === 0) {
-        UI.toast('請先在題目文字中使用 {{ '{{}}' }} 標記填空位置', 'warn');
-        return;
-    }
-    
-    container.innerHTML = '';
-    
-    blanks.forEach((blank, index) => {
-        const blankDiv = document.createElement('div');
-        blankDiv.classList.add('qe-card');
-        
-        blankDiv.innerHTML = `
-            <h4 class="qe-card-h">空格 ${index + 1}: ${blank}</h4>
-            <div class="blank-options" data-blank-index="${index}">
-                <div class="blank-option-row qe-optrow qe-mid">
-                    <textarea class="blank-option-input qe-opttext" placeholder="選項內容 (支援多行)"></textarea>
-                    <label class="qe-check">
-                        <input class="qe-mr1" type="radio" name="correct-blank-${index}">
-                        正確答案
-                    </label>
-                    <button type="button" onclick="removeBlankOption(this)" class="btn btn-danger qe-btn-sm">刪除</button>
-                </div>
-            </div>
-            <button type="button" onclick="addBlankOption(${index})" class="btn btn-secondary qe-mt1">新增選項</button>
-        `;
-        
-        container.appendChild(blankDiv);
-    });
-}
-
-function addBlankOption(blankIndex) {
-    const container = document.querySelector(`[data-blank-index="${blankIndex}"]`);
-    const optionRow = document.createElement('div');
-    optionRow.className = 'blank-option-row';
-    optionRow.classList.add('qe-optrow', 'qe-mid');
-    optionRow.innerHTML = `
-        <textarea class="blank-option-input qe-opttext" placeholder="選項內容 (支援多行)"></textarea>
-        <label class="qe-check">
-            <input class="qe-mr1" type="radio" name="correct-blank-${blankIndex}">
-            正確答案
-        </label>
-        <button type="button" onclick="removeBlankOption(this)" class="btn btn-danger qe-btn-sm">刪除</button>
-    `;
-    container.appendChild(optionRow);
-}
-
-function removeBlankOption(button) {
     button.parentNode.remove();
 }
 
@@ -682,35 +611,12 @@ function collectFormData() {
             }
             break;
             
-        case 'dropdown_fillblank':
-            const fillblankText = document.getElementById('fillblank-text').value;
-            questionData.fillblank_text = fillblankText;
-            
-            // 收集每個空格的選項和正確答案
-            const blanksData = [];
-            const blankContainers = document.querySelectorAll('[data-blank-index]');
-            
-            blankContainers.forEach((container, index) => {
-                const blankIndex = container.getAttribute('data-blank-index');
-                const optionInputs = container.querySelectorAll('.blank-option-input');
-                const correctInput = container.querySelector(`input[name="correct-blank-${blankIndex}"]:checked`);
-                
-                const options = Array.from(optionInputs).map(input => input.value.trim()).filter(v => v);
-                let correctAnswer = '';
-                
-                if (correctInput) {
-                    const correctIndex = Array.from(container.querySelectorAll(`input[name="correct-blank-${blankIndex}"]`)).indexOf(correctInput);
-                    correctAnswer = options[correctIndex] || '';
-                }
-                
-                blanksData.push({
-                    options: options,
-                    correct_answer: correctAnswer
-                });
-            });
-            
-            questionData.blanks = blanksData;
+        case 'dropdown_fillblank': {
+            const fillResult = fillEditor.read();
+            fillError = fillResult.error || null;
+            Object.assign(questionData, fillResult.data || {});
             break;
+        }
             
         case 'parsons': {
             const parsonsResult = parsonsEditor.read();
@@ -792,26 +698,9 @@ function validateFormData(data) {
             break;
             
         case 'dropdown_fillblank':
-            if (!data.question_data.fillblank_text) {
-                UI.toast('請輸入填空題目文字', 'warn');
+            if (fillError) {
+                UI.toast(fillError, 'warn');
                 return false;
-            }
-            if (!data.question_data.blanks || data.question_data.blanks.length === 0) {
-                UI.toast('請先解析空格並設定選項', 'warn');
-                return false;
-            }
-            
-            // 檢查每個空格是否都有選項和正確答案
-            for (let i = 0; i < data.question_data.blanks.length; i++) {
-                const blank = data.question_data.blanks[i];
-                if (!blank.options || blank.options.length < 2) {
-                    UI.toast(`空格 ${i + 1} 至少需要2個選項`, 'warn');
-                    return false;
-                }
-                if (!blank.correct_answer) {
-                    UI.toast(`空格 ${i + 1} 請選擇正確答案`, 'warn');
-                    return false;
-                }
             }
             break;
             
@@ -927,48 +816,7 @@ async function editQuestion(questionId) {
                     break;
                     
                 case 'dropdown_fillblank':
-                    // 填充題目文字
-                    if (data.fillblank_text) {
-                        document.getElementById('fillblank-text').value = data.fillblank_text;
-                    }
-                    
-                    // 解析空格
-                    parseBlanks();
-                    
-                    // 填充空格選項
-                    if (data.blanks && data.blanks.length > 0) {
-                        setTimeout(() => {
-                            data.blanks.forEach((blank, index) => {
-                                const blankContainer = document.querySelector(`[data-blank-index="${index}"]`);
-                                if (!blankContainer) return;
-                                
-                                // 清空現有選項
-                                blankContainer.innerHTML = '';
-                                
-                                // 添加選項
-                                if (blank.options && blank.options.length > 0) {
-                                    blank.options.forEach(option => {
-                                        const optionRow = document.createElement('div');
-                                        optionRow.className = 'blank-option-row';
-                                        optionRow.classList.add('qe-optrow', 'qe-mid');
-                                        
-                                        const isCorrect = option === blank.correct_answer;
-                                        
-                                        optionRow.innerHTML = `
-                                            <textarea class="blank-option-input qe-opttext" placeholder="選項內容 (支援多行)">${option}</textarea>
-                                            <label class="qe-check">
-                                                <input class="qe-mr1" type="radio" name="correct-blank-${index}" ${isCorrect ? 'checked' : ''}>
-                                                正確答案
-                                            </label>
-                                            <button type="button" onclick="removeBlankOption(this)" class="btn btn-danger qe-btn-sm">刪除</button>
-                                        `;
-                                        
-                                        blankContainer.appendChild(optionRow);
-                                    });
-                                }
-                            });
-                        }, 100); // 延遲一下以確保空格容器已經生成
-                    }
+                    fillEditor.load(question);
                     break;
                     
                 case 'parsons':
@@ -1381,6 +1229,8 @@ document.addEventListener('DOMContentLoaded', function() {
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
 <script src="{{ url_for('static', filename='js/parsons_editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dropdown_fill_editor.js') }}"></script>
 <script>const QUESTION_TYPE_NAMES = {{ question_type_names | tojson }};</script>
 <script src="{{ url_for('static', filename='js/md_drop.js') }}"></script>
 <script src="{{ url_for('static', filename='js/md_preview.js') }}"></script>

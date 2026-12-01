@@ -20,7 +20,7 @@
 .df-select.is-filled { border-color: var(--primary); background: var(--primary-soft); }
 
 /* Quiz Bank page: the options of each Slot under the program */
-.df-opts { margin: var(--s1) 0 0; padding-left: var(--s3); font-size: var(--fs-sm); color: var(--muted); }
+.df-opts { list-style: none; margin: var(--s1) 0 0; padding: 0; font-size: var(--fs-sm); color: var(--muted); }
 .df-opts code { font-family: var(--mono); color: var(--text); white-space: pre; }
 
 /* ---- editor (question dialog): select text in the program to make a Slot ---- */
