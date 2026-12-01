@@ -139,3 +139,10 @@ def test_print_slots_list_the_number_options_and_answer_in_program_order():
         {'number': 1, 'options': ['n = 0', 'n = 1'], 'answer': 'n = 0'},
         {'number': 2, 'options': ['int', 'list', 'str'], 'answer': 'int'},
     ]
+
+
+# ---- editor ----
+
+def test_editor_view_has_rows_and_slots_with_answers_and_none_for_legacy():
+    assert dropdown_fill.editor_view(DATA) == {'lines': DATA['lines'], 'slots': DATA['slots']}
+    assert dropdown_fill.editor_view(LEGACY) is None

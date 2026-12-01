@@ -7,6 +7,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown_fill.css') }}">
 {% endblock %}
 
 {% block main_class %}qz-wide{% endblock %}
@@ -130,9 +131,11 @@
             </div>
 
             {% elif question.question_type == 'dropdown_fillblank' %}
-            <div class="dropdown-fillblank-container" data-question-id="{{ question.id }}">
-                <div class="fillblank-text">{{ question.fillblank_text | safe }}</div>
-            </div>
+            {% if question.dropdown_fill %}
+            <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-dropdown-fill='{{ question.dropdown_fill|tojson }}'></div>
+            {% else %}
+            {{ ui.note(dropdown_fill.DISABLED, 'warn') }}
+            {% endif %}
 
             {% elif question.question_type == 'parsons' %}
             <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ question.parsons|tojson }}'></div>
@@ -158,6 +161,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
 <script>
 let currentQuestionIndex = 0;
 let totalQuestions = {{ questions|length }};
@@ -188,7 +192,6 @@ const takeStartStorageKey = 'take_start_' + takeKey;
 const reviewFlagsStorageKey = 'review_flags_' + takeKey;
 
 window.studentAnswers = studentAnswers;
-window.questionsData = {{ questions | tojson | safe }};
 
 document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('student-name').addEventListener('keydown', function(e) {
@@ -559,7 +562,7 @@ function showQuestion(index) {
         renderQuestionPad();
 
         initializeParsons(questions[index]);
-        initializeDropdownFillblank(questions[index]);
+        initializeDropdownFill(questions[index]);
 
         if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
             MathJax.typesetPromise([questions[index]]).catch((err) => console.log('MathJax typeset error:', err));
@@ -637,45 +640,16 @@ function initializeParsons(questionElement) {
     });
 }
 
-// ---- Drop-down fill-in-the-blank ----
-function initializeDropdownFillblank(questionElement) {
-    const container = questionElement.querySelector('.dropdown-fillblank-container');
-    if (!container || container.dataset.ready === 'true') return;
-
-    const questionId = container.dataset.questionId;
-    const fillblankTextElement = container.querySelector('.fillblank-text');
-    if (!fillblankTextElement) return;
-
-    const questionData = window.questionsData.find(q => q.id == questionId);
-    if (!questionData || !questionData.blanks) return;
-    container.dataset.ready = 'true';
-
-    let fillblankText = questionData.fillblank_text;
-    let blankIndex = 0;
-    fillblankText = fillblankText.replace(/\{\{[^}]*\}\}/g, function(match) {
-        const blank = questionData.blanks[blankIndex];
-        if (!blank) return match;
-
-        let selectHTML = `<select id="blank_${blankIndex}_q${questionId}" aria-label="第 ${blankIndex + 1} 格" onchange="saveDropdownFillblankAnswer(${questionId}, ${blankIndex}, this.value)">`;
-        selectHTML += '<option value="">請選擇...</option>';
-        blank.options.forEach(option => {
-            // An <option> cannot show line breaks; the value keeps the original text.
-            selectHTML += `<option value="${option}">${option.replace(/\n/g, ' ')}</option>`;
-        });
-        selectHTML += '</select>';
-        blankIndex++;
-        return selectHTML;
+// ---- 下拉選單填空題 (static/js/dropdown_fill_take.js) ----
+function initializeDropdownFill(questionElement) {
+    const root = questionElement.querySelector('[data-dropdown-fill]');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+    const questionId = root.dataset.questionId;
+    FillTake.mount(root, JSON.parse(root.dataset.dropdownFill), function (slots) {
+        studentAnswers[questionId] = { slot_answers: slots };
+        renderQuestionPad();
     });
-
-    fillblankTextElement.innerHTML = fillblankText;
-}
-
-function saveDropdownFillblankAnswer(questionId, blankIndex, value) {
-    if (!studentAnswers[questionId]) {
-        studentAnswers[questionId] = {};
-    }
-    studentAnswers[questionId][`blank_${blankIndex}`] = value;
-    renderQuestionPad();
 }
 
 // Text fields and drop-down lists

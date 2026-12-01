@@ -127,3 +127,10 @@ def print_slots(data):
     """For print: each Slot in program order with its number, its options in text order, and its answer."""
     return [{'number': n, 'options': sorted(data['slots'][slot]['options']), 'answer': data['slots'][slot]['answer']}
             for n, slot in enumerate(slots(data), 1)]
+
+
+def editor_view(data):
+    """What the question editor loads: the rows and the Slots with their answers. None for a legacy question."""
+    if is_legacy(data):
+        return None
+    return {'lines': data['lines'], 'slots': data['slots']}

@@ -1,6 +1,7 @@
 import json
 import random
 
+import dropdown_fill
 import parsons
 
 
@@ -163,12 +164,10 @@ def _options(stored, key):
     return {'options': stored['options']} if 'options' in stored else {}
 
 
-def _fill_blanks(stored, key):
-    """A blank that is not a dict keeps its place with no options, so the later blanks do not move."""
-    data = {'fillblank_text': stored['fillblank_text']} if 'fillblank_text' in stored else {}
-    data['blanks'] = [{'options': (blank.get('options') or []) if isinstance(blank, dict) else []}
-                      for blank in stored.get('blanks') or []]
-    return data
+def _dropdown_fill(stored, key):
+    """A legacy question sends nothing, and the take page says it is disabled."""
+    view = dropdown_fill.take_view(stored)
+    return {'dropdown_fill': view} if view else {}
 
 
 def _parsons(stored, key):
@@ -180,7 +179,7 @@ TAKE_FIELDS = {
     'single_choice': _options,
     'multiple_choice': _options,
     'dropdown': _options,
-    'dropdown_fillblank': _fill_blanks,
+    'dropdown_fillblank': _dropdown_fill,
     'parsons': _parsons,
 }
 

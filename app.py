@@ -28,6 +28,7 @@ from practice_utils import (
 from time_display import format_wall_clock_utc8
 from page_nav import register_page_nav
 import folder_cover
+import dropdown_fill
 import parsons
 import teacher_stats
 import class_session_rules
@@ -112,6 +113,7 @@ QUESTION_TYPE_NAMES = {
 }
 app.jinja_env.globals['question_type_names'] = QUESTION_TYPE_NAMES
 app.jinja_env.globals['parsons'] = parsons  # Parsons rows for the templates
+app.jinja_env.globals['dropdown_fill'] = dropdown_fill  # 下拉選單填空題 rows for the templates
 
 @app.template_global()
 def quiz_mode_label(quiz_mode):
@@ -627,13 +629,16 @@ def normalize_question_data(raw_data):
     return data
 
 
-def validate_question_data_payload(raw_data):
+def validate_question_data_payload(raw_data, question_type=None):
     """Return (normalized_data, error_message)."""
     payload = dict(raw_data or {})
     had_image = 'image' in payload
     normalized = normalize_question_data(payload)
     if had_image and 'image' not in normalized:
         return None, '圖片格式不支援或超過 2MB'
+    if question_type == 'dropdown_fillblank':
+        fill_error = dropdown_fill.data_error(normalized)
+        return (None, fill_error) if fill_error else (normalized, None)
     parsons_error = parsons.data_error(normalized)
     if parsons_error:
         return None, parsons_error
@@ -728,13 +733,7 @@ def grade_question(question, user_answer, points=None):
         return points if is_correct else 0
 
     if question.question_type == 'dropdown_fillblank':
-        blanks_data = question_data.get('blanks', [])
-        user_answers = user_answer if isinstance(user_answer, dict) else {}
-        for i, blank in enumerate(blanks_data):
-            blank_id = f'blank_{i}'
-            if user_answers.get(blank_id) != blank.get('correct_answer'):
-                return 0
-        return points if len(user_answers) == len(blanks_data) else 0
+        return points if dropdown_fill.is_correct(question_data, user_answer) else 0
 
     if question.question_type == 'multiple_choice':
         correct_answers = set(question_data.get('correct_answers', []))
@@ -1119,10 +1118,17 @@ def manage_quiz_bank(quiz_bank_id):
     if tab not in MANAGE_TABS:
         tab = MANAGE_TABS[0]
 
+    # 下拉選單填空題 in the old shape (ADR 0014): the Teacher sees which ones to delete.
+    disabled_questions = [
+        (number, question) for number, question in enumerate(questions, 1)
+        if question.question_type == 'dropdown_fillblank' and dropdown_fill.is_legacy(question.stored_data())
+    ]
+
     return render_template(
         'manage_quiz_bank.html',
         quiz_bank=quiz_bank,
         questions=questions,
+        disabled_questions=disabled_questions,
         category_stats=category_stats,
         category_ratios=get_category_ratios(quiz_bank),
         type_counts=type_counts,
@@ -1371,6 +1377,8 @@ def manage_questions(quiz_bank_id):
                     question_data['parsons_rows'] = parsons.rows(stored)
                     question_data['parsons_answers'] = parsons.answers(stored)
                     question_data['parsons_unused'] = parsons.unused_fragments(stored)
+                if q.question_type == 'dropdown_fillblank':
+                    question_data['dropdown_fill'] = dropdown_fill.editor_view(question_data['question_data'])
             questions_data.append(question_data)
         return jsonify(questions_data)
     
@@ -1380,7 +1388,8 @@ def manage_questions(quiz_bank_id):
         if points_error:
             return jsonify({'error': points_error}), 400
 
-        question_payload, payload_error = validate_question_data_payload(data.get('question_data', {}))
+        question_payload, payload_error = validate_question_data_payload(
+            data.get('question_data', {}), data.get('question_type'))
         if payload_error:
             return jsonify({'error': payload_error}), 400
 
@@ -1420,7 +1429,8 @@ def manage_question(question_id):
         question.question_text = data.get('question_text', question.question_text)
         question.question_type = data.get('question_type', question.question_type)
         if 'question_data' in data:
-            question_payload, payload_error = validate_question_data_payload(data.get('question_data', {}))
+            question_payload, payload_error = validate_question_data_payload(
+                data.get('question_data', {}), data.get('question_type', question.question_type))
             if payload_error:
                 return jsonify({'error': payload_error}), 400
             question.question_data = json.dumps(question_payload)

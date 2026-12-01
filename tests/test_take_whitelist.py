@@ -9,6 +9,7 @@ import re
 
 import app as app_module
 from conftest import make_bank, make_class_session
+from practice_utils import take_question
 
 WHY = 'SECRET-WHY-explanation'
 FILL = 'SECRET-FILL-answer'
@@ -18,7 +19,8 @@ QUESTIONS = {
     'multiple_choice': {'options': ['cat', 'dog', 'cow'], 'correct_answers': ['cat', 'cow']},
     'fill_blank': {'correct_answer': FILL},
     'dropdown': {'options': ['p', 'q'], 'correct_answer': 'q'},
-    'dropdown_fillblank': {'fillblank_text': 'x = {{1}}', 'blanks': [{'options': ['m', 'n'], 'correct_answer': 'n'}]},
+    'dropdown_fillblank': {'lines': [{'indent': 0, 'parts': ['x = ', {'slot': '1'}]}],
+                           'slots': {'1': {'answer': 'n', 'options': ['n', 'm']}}},
     'parsons': {'code_blocks': {'A': 'total = 0', 'B': 'print(total)'}, 'answer_slots': 2,
                 'slot_answers': {'1': 'A', '2': 'B'}},
 }
@@ -29,10 +31,10 @@ ALLOWED = {
     'multiple_choice': COMMON | {'options'},
     'fill_blank': COMMON,
     'dropdown': COMMON | {'options'},
-    'dropdown_fillblank': COMMON | {'fillblank_text', 'blanks'},
+    'dropdown_fillblank': COMMON | {'dropdown_fill'},
     'parsons': COMMON | {'parsons'},
 }
-ANSWER_KEYS = {'correct_answer', 'correct_answers', 'slot_answers', 'correct_order', 'explanation'}
+ANSWER_KEYS = {'correct_answer', 'correct_answers', 'slot_answers', 'correct_order', 'explanation', 'answer'}
 
 
 def _bank_with_six_types(mode='fixed'):
@@ -58,8 +60,9 @@ def _page(response):
     return response.get_data(as_text=True)
 
 
-def _sent_questions(page):
-    return json.loads(re.search(r'window\.questionsData = (.*);\r?\n', page).group(1))
+def _views(page):
+    """The question data the take page carries in its data attributes."""
+    return [json.loads(html.unescape(raw)) for raw in re.findall(r"data-(?:parsons|dropdown-fill)='([^']*)'", page)]
 
 
 def _keys_anywhere(value):
@@ -71,22 +74,29 @@ def _keys_anywhere(value):
 
 
 def _assert_no_answers(page):
-    sent = _sent_questions(page)
+    views = _views(page)
+    assert len(views) == 2
+    for view in views:
+        assert not _keys_anywhere(view) & ANSWER_KEYS, view
+    assert WHY not in page
+    assert FILL not in page
+    assert 'TITLE-' not in page
+    assert 'window.questionsData' not in page
+    # The page can still be answered.
+    assert {'1': {'options': ['m', 'n']}} in [view.get('slots') for view in views]
+    assert 'data-option-value="blue"' in page
+    assert re.search(r"data-parsons='[^']*total = 0", page)
+
+
+def test_each_type_sends_only_its_whitelisted_fields(client):
+    _bank_with_six_types('fixed')
+    with app_module.app.app_context():
+        questions = app_module.Question.query.filter(app_module.Question.title.like('TITLE-%')).all()
+        sent = [take_question(question, 'secret', 'take') for question in questions]
     assert sorted(q['question_type'] for q in sent) == sorted(QUESTIONS)
     for question in sent:
         assert set(question) <= ALLOWED[question['question_type']], question
         assert not _keys_anywhere(question) & ANSWER_KEYS, question
-    assert WHY not in page
-    assert FILL not in page
-    assert 'TITLE-' not in page
-    for raw in re.findall(r"data-parsons='([^']*)'", page):
-        view = json.loads(html.unescape(raw))
-        assert not _keys_anywhere(view) & ANSWER_KEYS
-    # The page can still be answered.
-    blanks = next(q for q in sent if q['question_type'] == 'dropdown_fillblank')['blanks']
-    assert blanks == [{'options': ['m', 'n']}]
-    assert 'data-option-value="blue"' in page
-    assert re.search(r"data-parsons='[^']*total = 0", page)
 
 
 def test_fixed_take_page_has_no_correct_answer_and_no_explanation(client):
@@ -99,19 +109,3 @@ def test_practice_take_page_has_no_correct_answer_and_no_explanation(client):
     draw = client.post(f'/api/quiz/{code}/draw', json={'student_name': 'Student A'})
     assert draw.status_code == 200, draw.get_json()
     _assert_no_answers(_page(client.get(draw.get_json()['redirect'])))
-
-
-def test_a_broken_blank_keeps_its_place_so_later_blanks_do_not_move(client):
-    bank_id = make_bank('Broken Blank')
-    with app_module.app.app_context():
-        app_module.db.session.add(app_module.Question(
-            title='B', question_text='Fill', question_type='dropdown_fillblank', points=1,
-            order_index=0, quiz_bank_id=bank_id, category='基礎',
-            question_data=json.dumps({'fillblank_text': '{{1}} {{2}}',
-                                      'blanks': ['junk', {'options': ['m', 'n'], 'correct_answer': 'n'}]}),
-        ))
-        app_module.db.session.commit()
-
-    sent = _sent_questions(_page(client.get(f"/quiz/{make_class_session({'quiz_bank_id': bank_id})}")))
-
-    assert sent[0]['blanks'] == [{'options': []}, {'options': ['m', 'n']}]

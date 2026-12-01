@@ -335,17 +335,10 @@
             background: #f9f9f9;
             border: 1px solid #e0e0e0;
             border-radius: 4px;
-            line-height: 2;
-            margin-bottom: 10px;
-        }
-        
-        .blank-placeholder {
-            display: inline;
-            padding: 2px 8px;
-            background: #fff;
-            border: 1px dashed #3498db;
-            color: #3498db;
-            font-weight: bold;
+            line-height: 1.6;
+            margin: 0 0 10px;
+            white-space: pre-wrap;
+            font-family: Consolas, 'Courier New', monospace;
         }
         
         .dropdown-options {
@@ -679,20 +672,20 @@
                         <span class="answer-text">{{ 'ABCDEFGHIJ'[question.data.options.index(question.data.correct_answer)] if question.data.correct_answer in question.data.options else '未設定' }}</span>
                     </div>
                     
-                {% elif question.question_type == 'dropdown_fillblank' and question.data %}
-                    <!-- 下拉填空題 -->
+                {% elif question.question_type == 'dropdown_fillblank' %}
+                    <!-- 下拉選單填空題 (ADR 0014) -->
+                    {% if dropdown_fill.is_legacy(question.data or {}) %}
+                    <div class="answer-box"><strong>{{ dropdown_fill.DISABLED }}</strong></div>
+                    {% else %}
+                    {% set fill_slots = dropdown_fill.print_slots(question.data) %}
                     <div class="dropdown-section">
-                        <div class="dropdown-text">
-                            {% set text = question.data.fillblank_text %}
-                            {% set parts = text.split('{{}}') %}
-                            {% for part in parts %}{{ part }}{% if not loop.last %}<span class="blank-placeholder">___{{ loop.index }}___</span>{% endif %}{% endfor %}
-                        </div>
+                        <pre class="dropdown-text">{{ dropdown_fill.plain(question.data) }}</pre>
                         <div class="dropdown-options">
-                            {% for blank in question.data.blanks %}
+                            {% for slot in fill_slots %}
                             <div class="dropdown-option-row">
-                                <strong>空格 {{ loop.index }}：</strong>
-                                {% for opt in blank.options %}
-                                <span class="option-item{% if opt == blank.correct_answer %} correct{% endif %}">{{ opt }}{% if opt == blank.correct_answer %} ✓{% endif %}</span>
+                                <strong>空格 {{ slot.number }}：</strong>
+                                {% for opt in slot.options %}
+                                <span class="option-item{% if opt == slot.answer %} correct{% endif %}">{{ opt }}{% if opt == slot.answer %} ✓{% endif %}</span>
                                 {% endfor %}
                             </div>
                             {% endfor %}
@@ -701,9 +694,10 @@
                     <div class="answer-box">
                         <strong>正確答案：</strong>
                         <div class="answer-text">
-                            {% for blank in question.data.blanks %}空格{{ loop.index }}：{{ blank.correct_answer }}{% if not loop.last %}　|　{% endif %}{% endfor %}
+                            {% for slot in fill_slots %}空格 {{ slot.number }}：{{ slot.answer }}{% if not loop.last %}　|　{% endif %}{% endfor %}
                         </div>
                     </div>
+                    {% endif %}
                     
                 {% elif question.question_type == 'parsons' and question.data %}
                     <!-- 程式碼排序題 -->

@@ -64,9 +64,7 @@
                 {% else %}<i class="fas fa-times" aria-hidden="true"></i> 答錯 +0{% endif %}
             </span>
         </div>
-        {% if question.question_type != 'dropdown_fillblank' %}
         <div class="q">{{ question.question_text | trim }}</div>
-        {% endif %}
         {% if question_data.image and question_data.image.data_url %}
         <img src="{{ question_data.image.data_url }}" alt="題目附圖" class="question-image">
         {% endif %}
@@ -100,19 +98,20 @@
         </dl>
 
         {% elif question.question_type == 'dropdown_fillblank' %}
-        <div class="q">{{ question.question_text }}</div>
-        <dl class="qz-ab">
-            {% for blank in question_data.get('blanks', []) %}
-            {% set blank_id = 'blank_' ~ loop.index0 %}
-            {% set user_blank = user_answer[blank_id] if user_answer is mapping and user_answer.get(blank_id) else none %}
-            {% set blank_ok = user_blank == blank.get('correct_answer') %}
-            <dt>第 {{ loop.index }} 格</dt>
-            <dd class="qz-blank">
-                你的答案：{% if user_blank %}<span class="{{ 'ok-text' if blank_ok else 'danger-text' }}">{{ user_blank }}</span>{% else %}<span class="muted">（未填寫）</span>{% endif %}
-                {% if not blank_ok %}<br>正確答案：<span class="ok-text">{{ blank.get('correct_answer') }}</span>{% endif %}
-            </dd>
-            {% endfor %}
-        </dl>
+        {% if dropdown_fill.is_legacy(question_data) %}
+        {{ ui.note(dropdown_fill.DISABLED, 'warn') }}
+        {% else %}
+        {% set filled = dropdown_fill.given_slots(user_answer) %}
+        <div class="pz mathjax_ignore tex2jax_ignore">
+            <h4>你的答案</h4>
+            {% if filled %}{{ pz.program(dropdown_fill.program(question_data, filled), marks=True) }}
+            {% else %}<p class="muted">（未作答）</p>{% endif %}
+            {% if not is_correct %}
+            <h4>正確答案</h4>
+            {{ pz.program(dropdown_fill.program(question_data, dropdown_fill.answers(question_data))) }}
+            {% endif %}
+        </div>
+        {% endif %}
 
         {% elif question.question_type == 'parsons' %}
         {% set filled = parsons.given_slots(user_answer) %}

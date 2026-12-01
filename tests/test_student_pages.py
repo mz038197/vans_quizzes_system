@@ -195,8 +195,8 @@ ALL_TYPES = {
     'fill_blank': {'correct_answer': 'def'},
     'dropdown': {'options': ['p', 'q'], 'correct_answer': 'q'},
     'dropdown_fillblank': {
-        'fillblank_text': 'a {{1}} b',
-        'blanks': [{'options': ['m', 'n'], 'correct_answer': 'n'}],
+        'lines': [{'indent': 0, 'parts': ['a ', {'slot': '1'}, ' b']}],
+        'slots': {'1': {'answer': 'n', 'options': ['m', 'n']}},
     },
     'parsons': {
         'code_blocks': {'A': 'print(1)', 'B': 'print(2)'},

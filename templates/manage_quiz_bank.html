@@ -7,6 +7,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz_bank.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown_fill.css') }}">
 {% endblock %}
 
 {% set banks_url = (teacher_nav | selectattr('area', 'equalto', 'banks') | map(attribute='url') | first) or url_for('teacher_dashboard') %}
@@ -35,6 +36,13 @@
 <section id="panel-questions" role="tabpanel" aria-labelledby="tab-questions"{% if tab != 'questions' %} hidden{% endif %}>
     {% set n_live = class_session_rows | selectattr('status', 'equalto', 'live') | list | length %}
     {% if n_live %}{{ ui.note('有 %d 堂課正在進行，改題目會影響正在作答的學生' % n_live, 'warn') }}{% endif %}
+    {% if disabled_questions %}
+    <div class="note note-warn df-disabled" role="alert">
+        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+        <span>這些下拉選單填空題是舊格式，已停用：學生看不到題目內容，作答一律 0 分。請刪除後重新出題：
+            {% for number, question in disabled_questions %}第 {{ number }} 題「{{ question.title }}」{% if not loop.last %}、{% endif %}{% endfor %}</span>
+    </div>
+    {% endif %}
     <div class="grid-main-side">
         <div class="ql" id="questions-container">
             {% for question in questions %}
@@ -74,15 +82,18 @@
                     <div class="qsub">選項：{{ (data.options or []) | join('、') }}</div>
                     <div class="ans"><i class="fas fa-check" aria-hidden="true"></i> 正確答案：{{ data.correct_answer }}</div>
                     {% elif question.question_type == 'dropdown_fillblank' %}
-                    <div class="qcode">{{ data.fillblank_text }}</div>
-                    <ol class="blanks">
-                        {% for blank in data.blanks or [] %}
-                        <li>
-                            <span class="qsub">空格 {{ loop.index }}：{{ (blank.options or []) | join('、') }}</span>
-                            <span class="ans"><i class="fas fa-check" aria-hidden="true"></i> {{ blank.correct_answer }}</span>
-                        </li>
-                        {% endfor %}
-                    </ol>
+                    {% if dropdown_fill.is_legacy(data) %}
+                    {{ ui.note(dropdown_fill.DISABLED, 'warn') }}
+                    {% else %}
+                    <div class="pz mathjax_ignore tex2jax_ignore">
+                        {{ pz.program(dropdown_fill.program(data, dropdown_fill.answers(data))) }}
+                        <ol class="df-opts">
+                            {% for slot in dropdown_fill.print_slots(data) %}
+                            <li>空格 {{ slot.number }}：{% for option in slot.options %}<code>{{ option }}</code>{% if not loop.last %}、{% endif %}{% endfor %}</li>
+                            {% endfor %}
+                        </ol>
+                    </div>
+                    {% endif %}
                     {% elif question.question_type == 'parsons' %}
                     <div class="pz mathjax_ignore tex2jax_ignore">
                         {{ pz.program(parsons.program(data, parsons.answers(data))) }}

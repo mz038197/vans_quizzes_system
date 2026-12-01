@@ -1,0 +1,54 @@
+/* 下拉選單填空題 (dropdown_fillblank): take page, editor and its preview. Builds on parsons.css (pz-*, pze-*).
+   Colours and sizes come from tokens.css. */
+
+/* ---- take page: a native select at each Slot ---- */
+.df-whole { display: flex; align-items: center; padding: var(--s0) 0; }
+.pz-inline:has(.df-sel) { padding: var(--s0) 0; }
+/* The hidden sizer gives the width: "請選擇" for every select before an answer, then the chosen text. */
+.df-sel { position: relative; display: inline-block; vertical-align: middle; margin: 0 var(--s0); }
+.df-sel > .df-select { position: absolute; inset: 0; }
+.df-sizer {
+  display: inline-block; min-height: var(--tap-sm); line-height: var(--tap-sm); visibility: hidden; white-space: pre;
+  min-width: 8ch; padding: 0 var(--s4) 0 var(--s1); font-family: var(--mono); font-size: var(--fs-md);
+}
+.df-select {
+  width: 100%; min-height: var(--tap-sm); padding: 0 var(--s1); cursor: pointer;
+  font-family: var(--mono); font-size: var(--fs-md); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface);
+}
+.df-select:hover { border-color: var(--primary); }
+.df-select.is-filled { border-color: var(--primary); background: var(--primary-soft); }
+
+/* Quiz Bank page: the options of each Slot under the program */
+.df-opts { margin: var(--s1) 0 0; padding-left: var(--s3); font-size: var(--fs-sm); color: var(--muted); }
+.df-opts code { font-family: var(--mono); color: var(--text); white-space: pre; }
+
+/* ---- editor (question dialog): select text in the program to make a Slot ---- */
+.dfe-selbar { position: sticky; top: 0; z-index: var(--z-bar); display: flex; gap: var(--s1-5); align-items: center; padding: var(--s1) 0; background: var(--surface); }
+.dfe-view { user-select: text; }
+.dfe-lno { border: 0; background: none; cursor: pointer; min-height: var(--tap-sm); padding-top: 0; border-radius: var(--r-sm); font: inherit; color: var(--muted); }
+.dfe-lno:hover { background: var(--primary-soft); color: var(--primary-strong); }
+.dfe-src { display: flex; align-items: center; flex-wrap: nowrap; white-space: pre; font-family: var(--mono); font-size: var(--fs-md); }
+.dfe-src > span { flex: none; white-space: pre; }
+.dfe-wholeline { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+.dfe-wholeline .dfe-src::before, .dfe-hole::before {
+  content: attr(data-mark); margin-right: var(--s0); font-family: var(--font); font-weight: 700; color: var(--primary-strong);
+  user-select: none;
+}
+.dfe-hole { padding: 0 var(--s0); border-radius: var(--r-sm); background: var(--primary-strong); color: var(--on-primary); }
+.dfe-hole::before { color: var(--on-primary); }
+.dfe-slot { display: flex; gap: var(--s1); align-items: flex-start; margin-bottom: var(--s1); }
+.dfe-opts {
+  flex: 1; display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; padding: var(--s1);
+  border: 1px dashed var(--border-strong); border-radius: var(--r-sm); background: var(--bg);
+}
+.dfe-label { font-size: var(--fs-sm); font-weight: 700; color: var(--primary-strong); }
+.dfe-ok {
+  display: inline-flex; gap: var(--s1); align-items: center; min-height: var(--tap-sm); padding: 0 var(--s1-5);
+  border: 1px solid var(--success-line); border-radius: var(--r-sm); background: var(--success-soft);
+}
+.dfe-ok i { color: var(--success); }
+.dfe-ok code { font-family: var(--mono); white-space: pre; }
+.dfe-wrongs { display: contents; }
+.dfe-wrong { display: inline-flex; align-items: center; }
+.dfe-wrong .inp { width: 16ch; font-family: var(--mono); }
