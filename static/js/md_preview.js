@@ -14,7 +14,7 @@
             ? `<span class="tb t-${UI.escape(item.question_type)}">${UI.escape(typeNames[item.question_type] || item.question_type)}</span>`
             : '<span class="muted">—</span>';
         const answer = bad
-            ? `<span class="danger-text">${errors.map(esc).join('<br>')}</span>`
+            ? `<span class="danger-text">${errors.map(UI.escape).join('<br>')}</span>`
             : UI.escape(item.answer);
         const state = bad
             ? '<i class="fas fa-exclamation-circle danger-text" aria-label="有問題"></i>'

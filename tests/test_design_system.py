@@ -167,6 +167,20 @@ def test_one_js_escape_helper(client):
         assert 'UI.escape' in (root / 'templates' / name).read_text(encoding='utf-8')
 
 
+BARE_ESCAPE = re.compile(r'(?<![.\w])(esc|escapeHtml|escapeHTML|htmlEscape)\b')
+
+
+def test_no_call_to_an_undefined_escape_helper():
+    """md_preview.js once called esc(), which no file defines. The ReferenceError made the
+    import preview show '網路錯誤' in place of the real per-question errors."""
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent
+    files = [p for p in list((root / 'templates').glob('*.html')) + list((root / 'static' / 'js').rglob('*.js'))
+             if 'vendor' not in p.parts]
+    found = [f'{p.name}: {m.group(0)}' for p in files for m in BARE_ESCAPE.finditer(p.read_text(encoding='utf-8'))]
+    assert found == []
+
+
 # Raw px sizes for font-size, gap, padding and margin are not allowed in the site's stylesheets
 # (review fix 9): use --fs-*, --s0..--s5 (and --s1-5). Allowed: 0, 1px (borders, hairline offsets),
 # and the documented exceptions below.
