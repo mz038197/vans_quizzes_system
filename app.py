@@ -779,6 +779,10 @@ def grade_question(question, user_answer, points=None):
     if question.question_type == 'parsons':
         return points if parsons.is_correct(question_data, user_answer) else 0
 
+    if question.question_type == 'program_code':
+        # The stored answer of program_code.hand_in(): only its stored cases count (ADR 0017).
+        return program_code.score(user_answer, points)
+
     return 0
 
 # 路由定義
@@ -1831,6 +1835,11 @@ def submit_quiz(code):
         questions = questions_in_id_order(bank_questions, take_order)
 
     answers = parsons.hand_in_labels(questions, answers, app.config['SECRET_KEY'], entry.take_key)
+    try:
+        answers = program_code.hand_in_answers(questions, answers)
+    except program_code.HandInError as error:
+        # Nothing is stored (ADR 0017).
+        return jsonify({'error': str(error)}), 400
 
     scoring_mode, scoring_total = get_bank_scoring(quiz_bank)
     points_map = effective_points_map(questions, scoring_mode, scoring_total)

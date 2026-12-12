@@ -192,6 +192,138 @@ def take_tests(data):
     return result
 
 
+# ---- hand-in and score (ADR 0017) ----
+#
+# The browser sends {"language": "...", "judged": {"source": "...", "compile": {"ok": true} | {"ok": false,
+# "stderr": "..."}, "cases": [{"id": "...", "outcome": "ok", "digest": "<hex>", "time_ms": 12}]} | null,
+# "draft_source": "..."}. The Submission stores {"language": "...", "judged": {"judged_by": "browser",
+# "source": "...", "compile": {...}, "cases": [{"id": "...", "verdict": "correct" | ... | null,
+# "time_ms": 12 | null}]} | null, "draft_source": "..."}. It stores no digest and no stdout.
+
+SOURCE_LIMIT_BYTES = 64 * 1024
+STDERR_LIMIT_BYTES = 64 * 1024
+# The browser says these, and the server takes them as sent: they can only make the score lower.
+RUN_FAILURES = frozenset({'timelimit', 'output-limit', 'run-error'})
+CORRECT = 'correct'
+WRONG_ANSWER = 'wrong-answer'
+
+
+class HandInError(ValueError):
+    """The hand-in of a 程式題 cannot be stored. The message is for the student (Chinese)."""
+
+
+def hand_in(data, raw_answer):
+    """The answer to store for the hand-in raw_answer of the 程式題 data, or raise HandInError.
+
+    The server decides each Verdict: outcome ok is correct only when the digest is the digest of the question.
+    timelimit, output-limit and run-error stay; aborted and unknown values become null. On a compile failure
+    every Test Case is null. The cases follow the Test Cases of data, in order: a missing one is null, an
+    unknown one is dropped. draft_source is stored only when it is not judged.source.
+    """
+    language = data.get('language')
+    if raw_answer is None:
+        return {'language': language, 'judged': None}
+    if not isinstance(raw_answer, dict):
+        raise HandInError('程式題的答案格式不正確')
+    if raw_answer.get('language') != language:
+        raise HandInError('程式題的語言和題目不同')
+    draft = raw_answer.get('draft_source')
+    if draft is not None and not isinstance(draft, str):
+        raise HandInError('程式題的答案格式不正確')
+    _check_source_size(draft)
+    judged = _judged(data, raw_answer.get('judged'))
+    answer = {'language': language, 'judged': judged}
+    if draft is not None and (judged is None or draft != judged['source']):
+        answer['draft_source'] = draft
+    return answer
+
+
+def _check_source_size(text):
+    if text is not None and len(text.encode('utf-8')) > SOURCE_LIMIT_BYTES:
+        raise HandInError('程式碼超過 64 KiB，請縮短後再交卷')
+
+
+def _judged(data, raw):
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or not isinstance(raw.get('source'), str) \
+            or not isinstance(raw.get('compile'), dict) or not isinstance(raw.get('cases', []), list):
+        raise HandInError('程式題的評分結果格式不正確')
+    _check_source_size(raw['source'])
+    tests = [test for test in data.get('tests') or [] if isinstance(test, dict)]
+    if raw['compile'].get('ok') is not True:
+        stderr = raw['compile'].get('stderr')
+        compile_result = {'ok': False, 'stderr': _cut_to_bytes(stderr if isinstance(stderr, str) else '',
+                                                                STDERR_LIMIT_BYTES)}
+        cases = [{'id': test.get('id'), 'verdict': None, 'time_ms': None} for test in tests]
+    else:
+        compile_result = {'ok': True}
+        sent = {}
+        for case in raw.get('cases', []):
+            if isinstance(case, dict) and isinstance(case.get('id'), str):
+                sent.setdefault(case['id'], case)
+        cases = [_stored_case(test, sent.get(test.get('id'))) for test in tests]
+    return {'judged_by': 'browser', 'source': raw['source'], 'compile': compile_result, 'cases': cases}
+
+
+def _stored_case(test, case):
+    verdict = None
+    if case is not None:
+        outcome = case.get('outcome')
+        if outcome == 'ok':
+            verdict = CORRECT if case.get('digest') == test.get('digest') else WRONG_ANSWER
+        elif outcome in RUN_FAILURES:
+            verdict = outcome
+    time_ms = case.get('time_ms') if case is not None and verdict is not None else None
+    if isinstance(time_ms, bool) or not isinstance(time_ms, (int, float)) or time_ms < 0:
+        time_ms = None
+    elif isinstance(time_ms, float):
+        time_ms = round(time_ms)
+    return {'id': test.get('id'), 'verdict': verdict, 'time_ms': time_ms}
+
+
+def _cut_to_bytes(text, limit):
+    data = text.encode('utf-8')
+    if len(data) <= limit:
+        return text
+    return data[:limit].decode('utf-8', errors='ignore')
+
+
+def _stored_cases(stored_answer):
+    judged = stored_answer.get('judged') if isinstance(stored_answer, dict) else None
+    cases = judged.get('cases') if isinstance(judged, dict) else None
+    return cases if isinstance(cases, list) else []
+
+
+def score(stored_answer, points):
+    """points x the passed cases / the stored cases. Only the stored cases count (ADR 0017)."""
+    cases = _stored_cases(stored_answer)
+    if not cases:
+        return 0
+    passed = sum(1 for case in cases if isinstance(case, dict) and case.get('verdict') == CORRECT)
+    return points * passed / len(cases)
+
+
+def is_fully_correct(stored_answer):
+    """True when every stored case is correct."""
+    cases = _stored_cases(stored_answer)
+    return bool(cases) and all(isinstance(case, dict) and case.get('verdict') == CORRECT for case in cases)
+
+
+def hand_in_answers(questions, answers):
+    """The hand-in {question id: answer} with each 程式題 answer as the Submission stores it.
+
+    Every 程式題 of questions gets an answer (judged null when the browser sent none). Raise HandInError when
+    one of them cannot be stored. Answers of other types stay.
+    """
+    result = dict(answers) if isinstance(answers, dict) else {}
+    for question in questions:
+        if question.question_type == 'program_code':
+            name = str(question.id)
+            result[name] = hand_in(question.stored_data(), result.get(name))
+    return result
+
+
 # ---- runtime files (served by this app, not by a CDN; spec VC-178) ----
 
 PYODIDE_VERSION = '314.0.8'
