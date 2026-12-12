@@ -142,7 +142,7 @@ def test_output_limit_stays(client):
     assert _verdicts(submission, take)[0] == 'output-limit'
 
 
-def test_a_compile_error_scores_zero_with_null_cases_and_a_cut_stderr(client):
+def test_a_compile_error_scores_zero_with_compiler_error_cases_and_a_cut_stderr(client):
     take = _take()
     stderr = 'SyntaxError ' + 'é' * 40000   # 80 KiB of UTF-8
 
@@ -155,7 +155,8 @@ def test_a_compile_error_scores_zero_with_null_cases_and_a_cut_stderr(client):
     assert kept.startswith('SyntaxError ')
     assert len(kept.encode('utf-8')) <= 64 * 1024
     assert len(kept.encode('utf-8')) > 64 * 1024 - 4
-    assert [c['verdict'] for c in judged['cases']] == [None] * 4
+    assert [c['verdict'] for c in judged['cases']] == ['compiler-error'] * 4
+    assert [c['time_ms'] for c in judged['cases']] == [None] * 4
     assert submission['score'] == 0
 
 

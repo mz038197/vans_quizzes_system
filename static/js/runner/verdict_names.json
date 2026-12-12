@@ -1,5 +1,5 @@
 {
-  "note": "The Verdict names and their Chinese names, the same in program_code.py and verdict.mjs. Both test suites read this file. The server never stores compiler-error (a compile failure stores null for each Test Case), so program_code.VERDICT_LABELS has no compiler-error.",
+  "note": "The Verdict names and their Chinese names, the same in program_code.py and verdict.mjs. Both test suites read this file. On a compile failure the server stores compiler-error for each Test Case.",
   "labels": {
     "compiler-error": "編譯錯誤",
     "timelimit": "逾時",

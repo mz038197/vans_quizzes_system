@@ -13,6 +13,5 @@ def test_run_failures_match_the_shared_names():
     assert program_code.RUN_FAILURES == set(NAMES['run_failures'])
 
 
-def test_verdict_labels_match_the_shared_names_except_compiler_error():
-    shared = {verdict: label for verdict, label in NAMES['labels'].items() if verdict != 'compiler-error'}
-    assert program_code.VERDICT_LABELS == shared
+def test_verdict_labels_match_the_shared_names():
+    assert program_code.VERDICT_LABELS == NAMES['labels']

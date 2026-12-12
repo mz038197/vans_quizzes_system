@@ -198,7 +198,7 @@ def take_tests(data):
 # The browser sends {"language": "...", "judged": {"source": "...", "compile": {"ok": true} | {"ok": false,
 # "stderr": "..."}, "cases": [{"id": "...", "outcome": "ok", "digest": "<hex>", "time_ms": 12}]} | null,
 # "draft_source": "..."}. The Submission stores {"language": "...", "judged": {"judged_by": "browser",
-# "source": "...", "compile": {...}, "cases": [{"id": "...", "verdict": "correct" | ... | null,
+# "source": "...", "compile": {...}, "cases": [{"id": "...", "verdict": "correct" | "compiler-error" | ... | null,
 # "time_ms": 12 | null}]} | null, "draft_source": "..."}. It stores no digest and no stdout.
 
 SOURCE_LIMIT_BYTES = 64 * 1024
@@ -207,6 +207,7 @@ STDERR_LIMIT_BYTES = 64 * 1024
 RUN_FAILURES = frozenset({'timelimit', 'output-limit', 'run-error'})
 CORRECT = 'correct'
 WRONG_ANSWER = 'wrong-answer'
+COMPILER_ERROR = 'compiler-error'
 
 
 class HandInError(ValueError):
@@ -218,7 +219,7 @@ def hand_in(data, raw_answer):
 
     The server decides each Verdict: outcome ok is correct only when the digest is the digest of the question.
     timelimit, output-limit and run-error stay; aborted and unknown values become null. On a compile failure
-    every Test Case is null. The cases follow the Test Cases of data, in order: a missing one is null, an
+    every Test Case is compiler-error (GLOSSARY: a compile error is the Verdict of each Test Case). The cases follow the Test Cases of data, in order: a missing one is null, an
     unknown one is dropped. draft_source is stored only when it is not judged.source.
     """
     language = data.get('language')
@@ -256,7 +257,7 @@ def _judged(data, raw):
         stderr = raw['compile'].get('stderr')
         compile_result = {'ok': False, 'stderr': _cut_to_bytes(stderr if isinstance(stderr, str) else '',
                                                                 STDERR_LIMIT_BYTES)}
-        cases = [{'id': test.get('id'), 'verdict': None, 'time_ms': None} for test in tests]
+        cases = [{'id': test.get('id'), 'verdict': COMPILER_ERROR, 'time_ms': None} for test in tests]
     else:
         compile_result = {'ok': True}
         sent = {}
@@ -316,6 +317,7 @@ def is_fully_correct(stored_answer):
 
 NOT_RUN_LABEL = '未執行'
 VERDICT_LABELS = {
+    'compiler-error': '編譯錯誤',
     'correct': '通過',
     'wrong-answer': '答案錯誤',
     'timelimit': '逾時',
