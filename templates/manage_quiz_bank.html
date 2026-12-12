@@ -1292,7 +1292,9 @@ document.addEventListener('DOMContentLoaded', function() {
 <script src="{{ url_for('static', filename='js/dropdown_fill_editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/program_code_editor.js') }}"
         data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
-        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"></script>
+        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"
+        data-unkernel-url="{{ program_code.unkernel_module_url() }}"
+        data-c-image-url="{{ program_code.c_image_url() }}"></script>
 <script>const QUESTION_TYPE_NAMES = {{ question_type_names | tojson }};</script>
 <script src="{{ url_for('static', filename='js/md_drop.js') }}"></script>
 <script src="{{ url_for('static', filename='js/md_preview.js') }}"></script>

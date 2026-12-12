@@ -1,9 +1,10 @@
-from flask import Flask, Request, abort, make_response, render_template, request, jsonify, redirect, url_for, session, send_from_directory
+from flask import Flask, Request, abort, make_response, render_template, request, jsonify, redirect, url_for, session, send_from_directory, send_file, Response
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
 import base64
 import binascii
 import csv
+import gzip
 import io
 import json
 import logging
@@ -1679,6 +1680,38 @@ def codemirror_file(version, filename):
     response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
     return response
 
+
+@app.route('/runtime/unkernel/<version>/<path:filename>')
+def unkernel_file(version, filename):
+    """unkernel files for the C runner (VC-184). The wasm is stored gzipped and sent with Content-Encoding: gzip."""
+    if version != program_code.UNKERNEL_VERSION or filename not in program_code.UNKERNEL_FILES:
+        abort(404)
+    folder = os.path.join(app.root_path, 'vendor', 'unkernel', version)
+    mimetype = _RUNTIME_MIMETYPES[os.path.splitext(filename)[1]]
+    if filename.endswith('.wasm'):
+        path = os.path.join(folder, filename + '.gz')
+        if 'gzip' in request.accept_encodings:
+            response = send_file(path, mimetype=mimetype, conditional=True, max_age=31536000)
+            response.headers['Content-Encoding'] = 'gzip'
+        else:
+            with gzip.open(path, 'rb') as f:
+                response = Response(f.read(), mimetype=mimetype)
+        response.headers['Vary'] = 'Accept-Encoding'
+    else:
+        response = send_from_directory(folder, filename, mimetype=mimetype, max_age=31536000)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
+
+@app.route('/runtime/c-image/<image_id>/<filename>')
+def c_image_file(image_id, filename):
+    """The tcc image for the C runner (VC-184). unkernel reads it with Range requests."""
+    if image_id != program_code.C_IMAGE_ID or filename != program_code.C_IMAGE_FILE:
+        abort(404)
+    folder = os.path.join(app.root_path, 'vendor', 'c-image', image_id)
+    response = send_from_directory(folder, filename, mimetype='application/octet-stream', max_age=31536000)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
 
 @app.route('/api/import-quiz-md/template')
 @teacher_required
