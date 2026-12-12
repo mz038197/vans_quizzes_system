@@ -250,6 +250,7 @@ tr.is-link { cursor: pointer; }
 .t-dropdown { --tc: var(--type-dd); }
 .t-dropdown_fillblank { --tc: var(--type-dfill); }
 .t-parsons { --tc: var(--type-parsons); }
+.t-program_code { --tc: var(--type-program); }
 
 /* Folder colour: put .fc-<color> on an element, then use var(--fc) inside it. */
 .fc-blue { --fc: var(--f-blue); }

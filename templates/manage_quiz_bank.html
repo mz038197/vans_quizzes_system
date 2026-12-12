@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz_bank.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown_fill.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_code.css') }}">
 {% endblock %}
 
 {% set banks_url = (teacher_nav | selectattr('area', 'equalto', 'banks') | map(attribute='url') | first) or url_for('teacher_dashboard') %}
@@ -103,6 +104,9 @@
                         {% for text in extra %}<div class="pz-cell pz-empty"><span class="pz-text">{{ text }}</span></div>{% endfor %}
                         {% endif %}
                     </div>
+                    {% elif question.question_type == 'program_code' %}
+                    {% set pc = program_code.summary(data) %}
+                    <div class="qsub pc-summary">語言：{{ pc.language }}　公開測資 {{ pc.public }} 筆　隱藏測資 {{ pc.hidden }} 筆　Case Time Limit {{ '{:,}'.format(pc.time_limit_ms) }} ms</div>
                     {% endif %}
 
                     {% if data.explanation %}
@@ -423,12 +427,14 @@ let parsonsEditor = null;
 let parsonsError = null;
 let fillEditor = null;
 let fillError = null;
+let programEditor = null;
+let programError = null;
 
 function handleQuestionTypeChange() {
     const type = document.getElementById('question-type').value;
     const container = document.getElementById('question-specific-content');
     // these editors have a preview at their side, so the dialog is wide
-    document.querySelector('#question-modal .qmodal').classList.toggle('qmodal-wide', type === 'parsons' || type === 'dropdown_fillblank');
+    document.querySelector('#question-modal .qmodal').classList.toggle('qmodal-wide', type === 'parsons' || type === 'dropdown_fillblank' || type === 'program_code');
     
     switch (type) {
         case 'single_choice':
@@ -485,6 +491,10 @@ function handleQuestionTypeChange() {
             
         case 'parsons':
             parsonsEditor = ParsonsEditor.create(container);
+            break;
+
+        case 'program_code':
+            programEditor = ProgramCodeEditor.create(container);
             break;
             
         default:
@@ -624,6 +634,13 @@ function collectFormData() {
             Object.assign(questionData, parsonsResult.data || {});
             break;
         }
+
+        case 'program_code': {
+            const programResult = programEditor.read();
+            programError = programResult.error || null;
+            Object.assign(questionData, programResult.data || {});
+            break;
+        }
     }
 
     // Always send explanation intent: set when non-empty, omit when cleared so
@@ -707,6 +724,13 @@ function validateFormData(data) {
         case 'parsons':
             if (parsonsError) {
                 UI.toast(parsonsError, 'warn');
+                return false;
+            }
+            break;
+
+        case 'program_code':
+            if (programError) {
+                UI.toast(programError, 'warn');
                 return false;
             }
             break;
@@ -821,6 +845,10 @@ async function editQuestion(questionId) {
                     
                 case 'parsons':
                     parsonsEditor.load(question);
+                    break;
+
+                case 'program_code':
+                    programEditor.load(question);
                     break;
             }
         }
@@ -1232,6 +1260,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <script src="{{ url_for('static', filename='js/parsons_editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/program_code_editor.js') }}"></script>
 <script>const QUESTION_TYPE_NAMES = {{ question_type_names | tojson }};</script>
 <script src="{{ url_for('static', filename='js/md_drop.js') }}"></script>
 <script src="{{ url_for('static', filename='js/md_preview.js') }}"></script>

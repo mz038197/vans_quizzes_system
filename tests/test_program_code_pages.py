@@ -190,3 +190,64 @@ def test_other_question_types_and_paths_stay_at_4_mib(auth_client):
 
     assert (created.status_code, updated.status_code, settings.status_code) == (413, 413, 413)
     assert created.get_json()['error'] == '檔案太大，最多 4 MB'
+
+
+# ---- Quiz Bank page and PDF ----
+
+PRINTED = _good(
+    starter='STARTER_MARK = 1\n',
+    reference_solution='REFERENCE_MARK = 2\n',
+    time_limit_ms=7000,
+    tests=[
+        {'input': 'PUBLIC_IN_1\n', 'output': 'PUBLIC_OUT_1\n', 'hidden': False},
+        {'input': 'HIDDEN_IN\n', 'output': 'HIDDEN_OUT\n', 'hidden': True},
+        {'input': 'PUBLIC_IN_2 < 3\n', 'output': 'PUBLIC_OUT_2\n', 'hidden': False},
+        {'input': 'HIDDEN_IN_B\n', 'output': 'HIDDEN_OUT_B\n', 'hidden': True},
+        {'input': 'HIDDEN_IN_C\n', 'output': 'HIDDEN_OUT_C\n', 'hidden': True},
+    ])
+
+
+def test_the_quiz_bank_page_shows_the_language_the_test_counts_and_the_time_limit(auth_client):
+    _created_id(auth_client, PRINTED)
+
+    page = _html(auth_client.get(f"/quiz-bank/{auth_client._ids['quiz_bank_id']}"))
+
+    summary = page[page.index('pc-summary'):][:600]
+    assert 'Python' in summary
+    assert '公開測資 2 筆' in summary and '隱藏測資 3 筆' in summary
+    assert '7,000 ms' in summary
+    assert '程式題' in page
+
+
+def test_the_pdf_prints_the_statement_language_and_public_tests_only(auth_client):
+    _created_id(auth_client, PRINTED)
+
+    page = _html(auth_client.get(f"/quiz-bank/{auth_client._ids['quiz_bank_id']}/export-pdf"))
+
+    assert '把 n 乘以 2' in page and 'Python' in page
+    assert 'PUBLIC_IN_1' in page and 'PUBLIC_OUT_1' in page and 'PUBLIC_IN_2 &lt; 3' in page
+    for secret in ('HIDDEN_IN', 'HIDDEN_OUT', 'REFERENCE_MARK', 'STARTER_MARK'):
+        assert secret not in page, secret
+
+
+# ---- the question editor ----
+
+def test_the_question_api_gives_the_editor_the_fields_and_test_ids(auth_client):
+    question_id = _created_id(auth_client)
+    stored = _stored(question_id)
+
+    listed = {q['id']: q for q in auth_client.get(f"/api/quiz-bank/{auth_client._ids['quiz_bank_id']}/questions").get_json()}
+
+    assert listed[question_id]['program_code'] == {
+        'language': 'python', 'starter': GOOD['starter'], 'reference_solution': GOOD['reference_solution'],
+        'time_limit_ms': 5000,
+        'tests': [{'id': stored['tests'][0]['id'], 'input': '3\n', 'output': '6\n', 'hidden': False},
+                  {'id': stored['tests'][1]['id'], 'input': '50\n', 'output': '100\n', 'hidden': True}],
+    }
+
+
+def test_the_editor_page_has_the_program_code_editor(auth_client):
+    page = _html(auth_client.get(f"/quiz-bank/{auth_client._ids['quiz_bank_id']}"))
+
+    assert '<option value="program_code">程式題</option>' in page
+    assert 'js/program_code_editor.js' in page

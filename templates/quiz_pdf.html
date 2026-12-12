@@ -376,6 +376,10 @@
         }
         
         /* 程式碼排序題 */
+        .program-test { margin: 8px 0; }
+        .program-io span { display: block; font-size: 0.85em; color: #555; }
+        .program-io pre { white-space: pre-wrap; margin: 2px 0 6px; }
+
         .parsons-section {
             margin-top: 10px;
         }
@@ -717,6 +721,19 @@
                     <div class="answer-box">
                         <strong>正確答案：</strong>
                         <pre class="answer-text">{{ parsons.plain(question.data, parsons.answers(question.data)) }}</pre>
+                    </div>
+
+                {% elif question.question_type == 'program_code' and question.data %}
+                    <!-- 程式題: the language and the public Test Cases only (no hidden Test Case, Reference Solution or starter code) -->
+                    <div class="program-section">
+                        <p><strong>語言：</strong>{{ program_code.summary(question.data).language }}</p>
+                        {% for test in program_code.public_tests(question.data) %}
+                        <div class="program-test">
+                            <strong>範例 {{ loop.index }}</strong>
+                            <div class="program-io"><span>輸入</span><pre class="code-text">{{ test.input }}</pre></div>
+                            <div class="program-io"><span>輸出</span><pre class="code-text">{{ test.output }}</pre></div>
+                        </div>
+                        {% endfor %}
                     </div>
                 {% endif %}
             </div>

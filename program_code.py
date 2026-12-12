@@ -113,3 +113,30 @@ def _new_test_id(taken):
         test_id = secrets.token_hex(6)
         if test_id not in taken:
             return test_id
+
+
+def summary(data):
+    """For the Quiz Bank page: {language: 'Python' | 'C', public: n, hidden: n, time_limit_ms: n}."""
+    tests = data.get('tests') or []
+    hidden = sum(1 for test in tests if test.get('hidden'))
+    return {'language': LANGUAGES.get(data.get('language'), data.get('language')),
+            'public': len(tests) - hidden, 'hidden': hidden,
+            'time_limit_ms': data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS)}
+
+
+def public_tests(data):
+    """The public tests as [{input, output}], for print. Hidden tests are never in it."""
+    return [{'input': test['input'], 'output': test['output']}
+            for test in data.get('tests') or [] if not test.get('hidden')]
+
+
+def editor_view(data):
+    """What the question editor loads: the Teacher's fields and each test with its id (no salt, no digest)."""
+    return {
+        'language': data.get('language'),
+        'starter': data.get('starter') or '',
+        'reference_solution': data.get('reference_solution') or '',
+        'time_limit_ms': data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS),
+        'tests': [{'id': test.get('id'), 'input': test.get('input', ''), 'output': test.get('output', ''),
+                   'hidden': bool(test.get('hidden'))} for test in data.get('tests') or []],
+    }

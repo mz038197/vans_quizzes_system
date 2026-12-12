@@ -131,6 +131,7 @@ QUESTION_TYPE_NAMES = {
 app.jinja_env.globals['question_type_names'] = QUESTION_TYPE_NAMES
 app.jinja_env.globals['parsons'] = parsons  # Parsons rows for the templates
 app.jinja_env.globals['dropdown_fill'] = dropdown_fill  # 下拉選單填空題 rows for the templates
+app.jinja_env.globals['program_code'] = program_code  # 程式題 summaries for the templates
 
 @app.template_global()
 def quiz_mode_label(quiz_mode):
@@ -1409,6 +1410,8 @@ def manage_questions(quiz_bank_id):
                     question_data['parsons_unused'] = parsons.unused_fragments(stored)
                 if q.question_type == 'dropdown_fillblank':
                     question_data['dropdown_fill'] = dropdown_fill.editor_view(question_data['question_data'])
+                if q.question_type == 'program_code':
+                    question_data['program_code'] = program_code.editor_view(question_data['question_data'])
             questions_data.append(question_data)
         return jsonify(questions_data)
     

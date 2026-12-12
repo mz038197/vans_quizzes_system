@@ -1,0 +1,6 @@
+/* 程式題 (program_code) editor in the question dialog */
+.pc-tests { display: grid; gap: var(--s1); }
+.pc-test { padding: var(--s1); }
+.pc-io-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); margin-top: var(--s0); }
+.pc-io textarea { width: 100%; }
+.pc-file { max-width: 60%; font-size: var(--fs-xs); }
