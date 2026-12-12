@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>VC-159 unkernel tcc test</title>
+<body style="font:14px monospace">
+<p>Image: <select id="img"><option>alpine-tcc</option><option>alpine-py</option><option>alpine-tccpy</option><option>alpine.orig</option></select>
+<label><input type="checkbox" id="worker"> worker</label> <button id="go">Run</button></p>
+<pre id="out"></pre>
+<script type="module">
+import { createKernel, checkSupport } from "/uk/web.mjs";
+const out = document.getElementById("out");
+const log = (o) => { const s = typeof o === "string" ? o : JSON.stringify(o); out.textContent += s + "\n"; console.log("[vc159] " + s); };
+window.__results = [];
+log({ ua: navigator.userAgent, support: (() => { try { return checkSupport(); } catch (e) { return String(e); } })(), coi: self.crossOriginIsolated, deviceMemory: navigator.deviceMemory });
+const SRC = '#include <stdio.h>\nint main(){int a,b;scanf("%d %d",&a,&b);printf("%d\\n",a+b);return 0;}\n';
+async function run(img, worker) {
+  await fetch("/reset");
+  const r = { img, worker };
+  const t0 = performance.now();
+  try {
+    const vm = await createKernel({ distro: `/img/${img}.erofs`, worker, memoryMiB: 512 });
+    r.createKernel = Math.round(performance.now() - t0);
+    await vm.exec("true");
+    r.firstExec = Math.round(performance.now() - t0);
+    if (img !== "alpine-py") {
+      const t = performance.now();
+      await vm.exec("sh", ["-c", "cat > /tmp/a.c"], { input: SRC });
+      const x = await vm.exec("tcc", ["-run", "/tmp/a.c"], { input: "2 5\n" });
+      r.tccRun = Math.round(performance.now() - t); r.tccOut = x.stdout + "|" + x.stderr + "|" + x.exitCode;
+      const t2 = performance.now();
+      const y = await vm.exec("tcc", ["-run", "/tmp/a.c"], { input: "40 2\n" });
+      r.tccRun2 = Math.round(performance.now() - t2); r.tccOut2 = y.stdout.trim();
+    }
+    if (img.includes("py")) {
+      const t = performance.now();
+      const x = await vm.exec("python3", ["-c", "a,b=map(int,input().split());print(a+b)"], { input: "2 5\n" });
+      r.pyRun = Math.round(performance.now() - t); r.pyOut = x.stdout + "|" + x.stderr + "|" + x.exitCode;
+      const t2 = performance.now();
+      await vm.exec("python3", ["-c", "print(1)"]);
+      r.pyRun2 = Math.round(performance.now() - t2);
+    }
+    r.total = Math.round(performance.now() - t0);
+    await vm.stop();
+  } catch (e) { r.error = String(e && e.stack || e); }
+  r.served = await (await fetch("/stats")).json();
+  window.__results.push(r); log(r);
+  return r;
+}
+window.__run = run;
+document.getElementById("go").onclick = () => run(document.getElementById("img").value, document.getElementById("worker").checked);
+</script>
