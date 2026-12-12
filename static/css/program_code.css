@@ -4,3 +4,10 @@
 .pc-io-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); margin-top: var(--s0); }
 .pc-io textarea { width: 100%; }
 .pc-file { max-width: 60%; font-size: var(--fs-xs); }
+.pc-gen-status { margin-top: var(--s0); }
+.pc-gen-info { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s0); }
+.pc-gen-info:empty { display: none; }
+.pc-slow, .pc-changed { color: var(--warning); font-weight: 600; }
+.pc-problem { color: var(--danger); font-weight: 600; }
+.pc-stderr { width: 100%; max-height: 10rem; overflow: auto; margin: 0; white-space: pre-wrap; }
+.pc-test-changed { outline: 2px solid var(--warning); }

@@ -49,3 +49,11 @@ def test_runner_worker_files_are_served():
             response = c.get('/static/js/runner/' + name)
             assert response.status_code == 200, name
             response.close()
+
+
+def test_the_editor_page_tells_the_editor_where_the_runner_and_pyodide_are(auth_client):
+    response = auth_client.get(f"/quiz-bank/{auth_client._ids['quiz_bank_id']}")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert 'data-pyodide-index-url="/runtime/pyodide/314.0.8/"' in page
+    assert 'data-runner-url="/static/js/runner/browser_runner.mjs"' in page

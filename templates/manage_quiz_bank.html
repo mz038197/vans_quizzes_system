@@ -1260,7 +1260,9 @@ document.addEventListener('DOMContentLoaded', function() {
 <script src="{{ url_for('static', filename='js/parsons_editor.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_editor.js') }}"></script>
-<script src="{{ url_for('static', filename='js/program_code_editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/program_code_editor.js') }}"
+        data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
+        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"></script>
 <script>const QUESTION_TYPE_NAMES = {{ question_type_names | tojson }};</script>
 <script src="{{ url_for('static', filename='js/md_drop.js') }}"></script>
 <script src="{{ url_for('static', filename='js/md_preview.js') }}"></script>
