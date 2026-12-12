@@ -1643,6 +1643,22 @@ def confirm_import_quiz_md():
         'question_count': len(parsed['questions']),
     })
 
+_RUNTIME_MIMETYPES = {'.mjs': 'text/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip',
+                      '.json': 'application/json'}
+
+
+@app.route('/runtime/pyodide/<version>/<filename>')
+def pyodide_file(version, filename):
+    """Pyodide files for the Python runner (VC-183). The version is in the URL, so the cache is long."""
+    if version != program_code.PYODIDE_VERSION or filename not in program_code.PYODIDE_FILES:
+        abort(404)
+    folder = os.path.join(app.root_path, 'vendor', 'pyodide', version)
+    response = send_from_directory(folder, filename, mimetype=_RUNTIME_MIMETYPES[os.path.splitext(filename)[1]],
+                                   max_age=31536000)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
+
 @app.route('/api/import-quiz-md/template')
 @teacher_required
 def download_import_template():

@@ -140,3 +140,18 @@ def editor_view(data):
         'tests': [{'id': test.get('id'), 'input': test.get('input', ''), 'output': test.get('output', ''),
                    'hidden': bool(test.get('hidden'))} for test in data.get('tests') or []],
     }
+
+
+# ---- runtime files (served by this app, not by a CDN; spec VC-178) ----
+
+PYODIDE_VERSION = '314.0.8'
+# Only these files of the Pyodide npm package are in vendor/pyodide/<version>/ (the standard library only).
+PYODIDE_FILES = frozenset({'pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip',
+                           'pyodide-lock.json'})
+# The URL has the version, so a browser can keep a file for one year without a check.
+RUNTIME_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+
+
+def pyodide_index_url():
+    """The URL of the Pyodide folder (the indexURL of loadPyodide), with the version."""
+    return f'/runtime/pyodide/{PYODIDE_VERSION}/'
