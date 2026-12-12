@@ -4,3 +4,4 @@
 .pc-io-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); margin-top: var(--s0); }
 .pc-io textarea { width: 100%; }
 .pc-file { max-width: 60%; font-size: var(--fs-xs); }
+.pc-stale { background: var(--warning-soft); color: var(--warning); border: 1px solid var(--warning); border-radius: var(--r-sm); padding: var(--s0) var(--s1); }

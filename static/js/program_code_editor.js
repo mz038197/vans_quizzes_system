@@ -2,7 +2,8 @@
 // the Case Time Limit and the Test Cases. Each Test Case has an input, an expected output and a 隱藏 mark;
 // the input and the output can be pasted or read from a .in / .out file.
 //   const editor = ProgramCodeEditor.create(container);
-//   editor.load(question)  an existing question from the API (question.program_code); the language is then fixed
+//   editor.load(question)  an existing question from the API (question.program_code); the language is then fixed.
+//                          With program_code.outputs_stale (a copy to another language), it shows 「請重新產生輸出」.
 //   editor.read()          {data} to save, or {error}
 // The server makes the salt, the Test Case ids of new Test Cases and the digests; this editor sends only the id
 // that a Test Case had when it was loaded.
@@ -47,6 +48,10 @@
             el('option', { value: 'python', text: 'Python' }),
         ]);
         const languageHelp = el('p', { className: 'help', text: '存檔後不能改語言。' });
+        // A copy to another language: the expected outputs came from the other language's Reference Solution.
+        const staleNote = el('p', { className: 'help pc-stale', role: 'status',
+                                    text: '請重新產生輸出：這一題是從另一種語言複製的。請寫參考解答，再檢查每一筆測資的預期輸出。' });
+        staleNote.hidden = true;
         const timeLimit = el('input', { type: 'number', id: 'pc-time-limit', min: String(MIN_TIME_LIMIT_MS),
                                         max: String(MAX_TIME_LIMIT_MS), step: '1' });
         timeLimit.value = String(DEFAULT_TIME_LIMIT_MS);
@@ -58,6 +63,7 @@
         const group = (label, field, help) => el('div', { className: 'form-group' },
             [el('label', { for: field.id || '', text: label }), field].concat(help ? [help] : []));
 
+        container.appendChild(staleNote);
         container.appendChild(group('語言 *', language, languageHelp));
         container.appendChild(group('起始程式碼（可以空白）', starter));
         container.appendChild(group('參考解答 *', solution,
@@ -109,6 +115,7 @@
             const saved = question.program_code || {};
             language.value = saved.language || '';
             language.disabled = !!saved.language;
+            staleNote.hidden = !saved.outputs_stale;
             starter.value = saved.starter || '';
             solution.value = saved.reference_solution || '';
             timeLimit.value = String(saved.time_limit_ms || DEFAULT_TIME_LIMIT_MS);

@@ -112,3 +112,12 @@ def test_copy_refuses_an_unknown_language(auth_client):
 
     assert response.status_code == 400
     assert '語言' in response.get_json()['error']
+
+
+def test_the_copy_button_of_a_program_code_question_lets_the_teacher_choose_the_language(auth_client):
+    source_id = _created_id(auth_client)
+
+    page = auth_client.get(f"/quiz-bank/{auth_client._ids['quiz_bank_id']}").get_data(as_text=True)
+
+    assert f"copyQuestion({source_id}, 'python')" in page
+    assert f"copyQuestion({auth_client._ids['question_id']})" in page
