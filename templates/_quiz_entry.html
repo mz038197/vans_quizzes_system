@@ -66,3 +66,22 @@
 </section>
 {% if class_session %}<script src="{{ url_for('static', filename='js/student_hub.js') }}"></script>{% endif %}
 {%- endmacro %}
+
+{#
+  no_jspi_warning(): the warning of a Quiz Bank with a C question (VC-189). It is hidden; the script shows it only
+  when the browser has no JSPI (the check of hasJspi() in static/js/runner/c_engine.mjs), so that the student can
+  change the browser before the clock starts.
+#}
+{% macro no_jspi_warning() -%}
+<div class="note note-warn" role="alert" data-no-jspi-warning hidden>
+  <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+  <span>{{ program_code.NO_JSPI_TAKE_MESSAGE }}</span>
+</div>
+<script>
+(function () {
+    const wasm = window.WebAssembly;
+    const jspi = !!wasm && typeof wasm.Suspending === 'function' && typeof wasm.promising === 'function';
+    if (!jspi) document.querySelectorAll('[data-no-jspi-warning]').forEach(node => { node.hidden = false; });
+})();
+</script>
+{%- endmacro %}

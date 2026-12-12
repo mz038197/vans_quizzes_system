@@ -1297,6 +1297,7 @@ def take_quiz(code):
             question_count=quiz_bank.session_question_count or 10,
             # Explicit points depend on the draw, so the start page cannot know the total yet.
             total_points=practice_total if practice_mode == 'average' else None,
+            has_c_question=program_code.has_c_question(Question.query.filter_by(quiz_bank_id=quiz_bank.id)),
             **entry.page_context(),
         )
 

@@ -1,6 +1,6 @@
 {% extends "quiz_base.html" %}
 {% import "_ui.html" as ui %}
-{% from "_quiz_entry.html" import entry, num %}
+{% from "_quiz_entry.html" import entry, num, no_jspi_warning %}
 
 {% block title %}{{ quiz_bank.title }} - 測驗答題{% endblock %}
 
@@ -20,7 +20,8 @@
 {% set start_label = '開始作答' if is_practice else '開始測驗' %}
 
 <!-- 開始頁 -->
-{% call entry(quiz_bank, questions|length, total_points, start_label, 'startQuiz()', mode_label='隨機練習' if is_practice else '固定測驗', time_limit=time_limit_minutes, class_session=class_session, ends_at=session_ends_at, ends_in=session_ends_in) %}{% endcall %}
+{% set has_c_question = questions|selectattr('question_type', 'equalto', 'program_code')|map(attribute='program_code')|selectattr('language', 'equalto', 'c')|list %}
+{% call entry(quiz_bank, questions|length, total_points, start_label, 'startQuiz()', mode_label='隨機練習' if is_practice else '固定測驗', time_limit=time_limit_minutes, class_session=class_session, ends_at=session_ends_at, ends_in=session_ends_in) %}{% if has_c_question %}{{ no_jspi_warning() }}{% endif %}{% endcall %}
 
 <!-- 作答頁：左邊計時和題號格，右邊題目 -->
 <div class="qz-take" id="quiz-take" hidden
@@ -190,7 +191,10 @@
         data-case-rows-url="{{ url_for('static', filename='js/runner/case_rows.mjs') }}"
         data-judging-url="{{ url_for('static', filename='js/runner/judging.mjs') }}"
         data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
-        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"></script>
+        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"
+        data-unkernel-url="{{ program_code.unkernel_module_url() }}"
+        data-c-image-url="{{ program_code.c_image_url() }}"
+        data-no-jspi-message="{{ program_code.NO_JSPI_TAKE_MESSAGE }}"></script>
 {% endif %}
 <script>
 let currentQuestionIndex = 0;

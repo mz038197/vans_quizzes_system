@@ -6,8 +6,12 @@
 //                                   the last finished Judging or null), or null before its first show.
 //   ProgramCodeTake.isJudging(id)   true while a Judging of question id runs.
 // root carries data-program-code (language, starter, time_limit_ms, salt) and data-tests-url (the Test Case API).
-// The script tag carries data-codemirror-url, data-case-rows-url, data-judging-url, data-runner-url and
-// data-pyodide-index-url.
+// The script tag carries data-codemirror-url, data-case-rows-url, data-judging-url, data-runner-url,
+// data-pyodide-index-url, data-unkernel-url, data-c-image-url and data-no-jspi-message.
+//
+// A C question needs JSPI (VC-189). Without it, the editor still works, but 「執行」, 「送出評分」 and 「自訂輸入」
+// are off, the text of data-no-jspi-message shows above the buttons and the C runtime is not downloaded. The
+// question then has no Judging, so it gets 0 points at hand-in.
 //
 // A Judging runs all Test Cases and cannot be stopped. During it the editor is read-only and the buttons are off.
 // It keeps going when the student goes to another question (the card is only hidden).
@@ -23,6 +27,9 @@
     const JUDGING_URL = script.dataset.judgingUrl;
     const RUNNER_URL = script.dataset.runnerUrl;
     const PYODIDE_INDEX_URL = script.dataset.pyodideIndexUrl;
+    const UNKERNEL_URL = script.dataset.unkernelUrl;
+    const C_IMAGE_URL = script.dataset.cImageUrl;
+    const NO_JSPI_MESSAGE = script.dataset.noJspiMessage;
     const PHONE = window.matchMedia('(max-width: 760px)');
 
     const LANGUAGE_NAMES = { python: 'Python', c: 'C' };
@@ -47,7 +54,9 @@
         if (!libs) {
             libs = Promise.all([import(RUNNER_URL), import(CASE_ROWS_URL), import(JUDGING_URL)])
                 .then(([runnerLib, rowsLib, judgingLib]) => ({
-                    runner: runnerLib.getRunner({ pyodideIndexURL: PYODIDE_INDEX_URL }),
+                    runner: runnerLib.getRunner({
+                        pyodideIndexURL: PYODIDE_INDEX_URL, unkernelURL: UNKERNEL_URL, cImageURL: C_IMAGE_URL,
+                    }),
                     rows: rowsLib,
                     judging: judgingLib,
                 }));
@@ -99,6 +108,12 @@
         return result;
     }
 
+    // The same check as hasJspi() in runner/c_engine.mjs. It is here so that the buttons are off at once.
+    function hasJspi() {
+        const wasm = window.WebAssembly;
+        return !!wasm && typeof wasm.Suspending === 'function' && typeof wasm.promising === 'function';
+    }
+
     // ---- One question ----
 
     const widgets = new Map();   // question id -> widget
@@ -130,6 +145,7 @@
         const language = data.language;
         const timeLimitMs = data.time_limit_ms;
         const runtime = runtimeOf(language);
+        const cannotRun = language === 'c' && !hasJspi();   // no runtime, no Test Cases, buttons off
         let controller = null;   // the AbortController of the run of this question
         let waiting = null;      // a token while a press waits for the runtime (「等待執行環境…」)
         let judging = false;     // true while a Judging runs (it cannot be stopped)
@@ -186,7 +202,14 @@
         const customOut = el('div', 'pc-custom-out');
         custom.append(customInput, customButton, customOut);
 
-        work.append(bar, editorBox, actions, judgingBox, results, custom);
+        if (cannotRun) {
+            runButton.disabled = judgeButton.disabled = customButton.disabled = true;
+            const warning = el('p', 'note note-warn pc-no-jspi', NO_JSPI_MESSAGE);
+            warning.setAttribute('role', 'alert');
+            work.append(bar, editorBox, warning, actions, custom);
+        } else {
+            work.append(bar, editorBox, actions, judgingBox, results, custom);
+        }
         root.appendChild(work);
 
         function currentSource() {
@@ -234,10 +257,15 @@
             promise.catch(() => { if (testsPromise === promise) testsPromise = null; });
             return promise;
         }
-        let testsPromise = fetchTests();
-        testsPromise.catch(() => {});
-        prepareRuntime(language);
-        showRuntime(runtime.state);
+        let testsPromise = null;
+        if (!cannotRun) {
+            testsPromise = fetchTests();
+            testsPromise.catch(() => {});
+            prepareRuntime(language);
+            showRuntime(runtime.state);
+        } else {
+            showRuntime(null);
+        }
 
         // -- 執行, 停止 and 自訂輸入 --
 
@@ -261,7 +289,7 @@
         }
 
         async function start(kind) {
-            if (controller || waiting) return;
+            if (controller || waiting || cannotRun) return;
             setRunning(true);
             if (runtime.state !== 'ready') {
                 const token = {};
@@ -323,7 +351,7 @@
 
         // 「送出評分」: all Test Cases. Public ones are compared by judge(), hidden ones by their digest.
         async function startJudging() {
-            if (controller || waiting || judging) return;
+            if (controller || waiting || judging || cannotRun) return;
             setJudging(true);
             runStatus.textContent = '';
             try {

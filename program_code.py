@@ -366,3 +366,17 @@ def unkernel_module_url():
 def c_image_url():
     """The URL of the tcc image, with the image id."""
     return f'/runtime/c-image/{C_IMAGE_ID}/{C_IMAGE_FILE}'
+
+
+# ---- C on the take page (VC-189) ----
+
+# The C runtime needs JSPI (Chrome and Edge 137+). Without it, a C question shows this text and its 「執行」 and
+# 「送出評分」 are off; the start page of a Quiz Bank with a C question shows it too (spec VC-178 story 36 and 39).
+# static/js/runner/c_engine.mjs NO_JSPI_MESSAGE is the error of prepare('c'), also for the Teacher, so it has no 作答.
+NO_JSPI_TAKE_MESSAGE = '這個瀏覽器不能執行 C 程式。請用新版 Chrome 或 Edge（137 版以上）作答'
+
+
+def has_c_question(questions):
+    """True when one of the questions (app.Question objects) is a 程式題 in C."""
+    return any(question.question_type == 'program_code' and question.stored_data().get('language') == 'c'
+               for question in questions)

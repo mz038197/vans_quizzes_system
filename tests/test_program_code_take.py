@@ -200,3 +200,81 @@ def test_take_page_without_a_program_question_loads_no_program_code_script(clien
     page = _page(client, f'/quiz/{code}?bank={bank_id}')
 
     assert 'program_code_take' not in page
+
+
+# ---- C questions and the browsers without JSPI (VC-189) ----
+
+C_DATA = {
+    'language': 'c',
+    'starter': '#include <stdio.h>\nint main(void) { return 0; }\n',
+    'reference_solution': '#include <stdio.h>\nint main(void) { int n; scanf("%d", &n); printf("%d\\n", n * 2); }\n',
+    'time_limit_ms': 3000,
+    'tests': [{'input': '3\n', 'output': '6\n', 'hidden': False}],
+    'explanation': '',
+}
+NO_JSPI_WARNING = '這個瀏覽器不能執行 C 程式。請用新版 Chrome 或 Edge（137 版以上）作答'
+
+
+def _practice_bank(*datas):
+    bank_id = make_bank('Practice Bank')
+    with app_module.app.app_context():
+        bank = app_module.db.session.get(app_module.QuizBank, bank_id)
+        bank.quiz_mode = 'practice'
+        bank.session_question_count = 1
+        bank.category_ratios = '{"基礎": 100}'
+        app_module.db.session.commit()
+    for index, data in enumerate(datas):
+        _add_question(bank_id, data=data, title=f'P{index}', order_index=index)
+    return bank_id
+
+
+def test_take_page_with_a_c_question_says_where_the_c_runtime_is(client):
+    bank_id = make_bank('C Bank')
+    _add_question(bank_id, data=C_DATA)
+    code = make_class_session({'quiz_bank_id': bank_id})
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert f'data-unkernel-url="{program_code.unkernel_module_url()}"' in page
+    assert f'data-c-image-url="{program_code.c_image_url()}"' in page
+    assert f'data-no-jspi-message="{NO_JSPI_WARNING}"' in page
+
+
+def test_fixed_take_page_with_a_c_question_has_the_no_jspi_warning(client):
+    bank_id = make_bank('C Bank')
+    _add_question(bank_id)
+    _add_question(bank_id, data=C_DATA, title='C', order_index=1)
+    code = make_class_session({'quiz_bank_id': bank_id})
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert 'data-no-jspi-warning' in page
+    assert page.count(NO_JSPI_WARNING) >= 1
+
+
+def test_fixed_take_page_without_a_c_question_has_no_warning(client):
+    code, bank_id, _question_id, _stored = _fixed_take()
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert 'data-no-jspi-warning' not in page   # the script tag still carries the text for a C question
+
+
+def test_practice_start_page_with_a_c_question_has_the_no_jspi_warning(client):
+    bank_id = _practice_bank(DATA, C_DATA)
+    code = make_class_session({'quiz_bank_id': bank_id})
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert 'data-no-jspi-warning' in page
+    assert NO_JSPI_WARNING in page
+
+
+def test_practice_start_page_without_a_c_question_has_no_warning(client):
+    bank_id = _practice_bank(DATA)
+    code = make_class_session({'quiz_bank_id': bank_id})
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert 'data-no-jspi-warning' not in page
+    assert NO_JSPI_WARNING not in page
