@@ -28,6 +28,10 @@ _Avoid_: Blank (that is the fill-in question), drop zone
 One input and its expected output for a 程式題 (`program_code`). A Test Case is public or hidden: the student sees the input and the expected output of a public one and can run it, and sees only pass or fail for a hidden one.
 _Avoid_: Test data, testcase, 範例 (as the concept name)
 
+**Verdict** (判定):
+The result of one Test Case after one run of a student's 程式題 program. It is one of: 通過 (correct), 答案錯誤 (wrong-answer), 逾時 (timelimit), 執行錯誤 (run-error), 輸出超過上限 (output-limit), 編譯錯誤 (compiler-error).
+_Avoid_: Result, status, 狀態 (as the concept name)
+
 **Take**:
 One in-progress answering of a Quiz Bank in one Class Session, from the moment the student can answer on screen until hand-in. The Time Limit countdown starts at the beginning of a Take; continuity across refresh is kept in the student's browser only (clearing site data may start a fresh countdown). Each Take has a Take Order fixed when the Take begins.
 _Avoid_: Attempt, session (for the answering period), exam sitting
