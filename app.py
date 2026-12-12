@@ -1661,47 +1661,49 @@ _RUNTIME_MIMETYPES = {'.mjs': 'text/javascript', '.wasm': 'application/wasm', '.
                       '.json': 'application/json'}
 
 
+def runtime_file(known, folder, filename, mimetype):
+    """A runtime file with the long cache (the version is in the URL), or 404 when it is not a known file."""
+    if not known:
+        abort(404)
+    response = send_from_directory(folder, filename, mimetype=mimetype,
+                                   max_age=program_code.RUNTIME_MAX_AGE_SECONDS)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
+
 @app.route('/runtime/pyodide/<version>/<filename>')
 def pyodide_file(version, filename):
     """Pyodide files for the Python runner (VC-183). The version is in the URL, so the cache is long."""
-    if version != program_code.PYODIDE_VERSION or filename not in program_code.PYODIDE_FILES:
-        abort(404)
-    folder = os.path.join(app.root_path, 'vendor', 'pyodide', version)
-    response = send_from_directory(folder, filename, mimetype=_RUNTIME_MIMETYPES[os.path.splitext(filename)[1]],
-                                   max_age=31536000)
-    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
-    return response
+    known = version == program_code.PYODIDE_VERSION and filename in program_code.PYODIDE_FILES
+    return runtime_file(known, os.path.join(app.root_path, 'vendor', 'pyodide', version), filename,
+                        _RUNTIME_MIMETYPES.get(os.path.splitext(filename)[1]))
 
 
 @app.route('/runtime/codemirror/<version>/<filename>')
 def codemirror_file(version, filename):
     """The CodeMirror 6 bundle of the take page (VC-185). The version is in the URL, so the cache is long."""
-    if version != program_code.CODEMIRROR_VERSION or filename != program_code.CODEMIRROR_FILE:
-        abort(404)
-    folder = os.path.join(app.root_path, 'static', 'js', 'vendor', 'codemirror', version)
-    response = send_from_directory(folder, filename, mimetype='text/javascript', max_age=31536000)
-    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
-    return response
+    known = version == program_code.CODEMIRROR_VERSION and filename == program_code.CODEMIRROR_FILE
+    return runtime_file(known, os.path.join(app.root_path, 'static', 'js', 'vendor', 'codemirror', version),
+                        filename, 'text/javascript')
 
 
 @app.route('/runtime/unkernel/<version>/<path:filename>')
 def unkernel_file(version, filename):
     """unkernel files for the C runner (VC-184). The wasm is stored gzipped and sent with Content-Encoding: gzip."""
-    if version != program_code.UNKERNEL_VERSION or filename not in program_code.UNKERNEL_FILES:
-        abort(404)
+    known = version == program_code.UNKERNEL_VERSION and filename in program_code.UNKERNEL_FILES
     folder = os.path.join(app.root_path, 'vendor', 'unkernel', version)
-    mimetype = _RUNTIME_MIMETYPES[os.path.splitext(filename)[1]]
-    if filename.endswith('.wasm'):
-        path = os.path.join(folder, filename + '.gz')
-        if 'gzip' in request.accept_encodings:
-            response = send_file(path, mimetype=mimetype, conditional=True, max_age=31536000)
-            response.headers['Content-Encoding'] = 'gzip'
-        else:
-            with gzip.open(path, 'rb') as f:
-                response = Response(f.read(), mimetype=mimetype)
-        response.headers['Vary'] = 'Accept-Encoding'
+    mimetype = _RUNTIME_MIMETYPES.get(os.path.splitext(filename)[1])
+    if not known or not filename.endswith('.wasm'):
+        return runtime_file(known, folder, filename, mimetype)
+    path = os.path.join(folder, filename + '.gz')
+    if 'gzip' in request.accept_encodings:
+        response = send_file(path, mimetype=mimetype, conditional=True,
+                             max_age=program_code.RUNTIME_MAX_AGE_SECONDS)
+        response.headers['Content-Encoding'] = 'gzip'
     else:
-        response = send_from_directory(folder, filename, mimetype=mimetype, max_age=31536000)
+        with gzip.open(path, 'rb') as f:
+            response = Response(f.read(), mimetype=mimetype)
+    response.headers['Vary'] = 'Accept-Encoding'
     response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
     return response
 
@@ -1709,12 +1711,9 @@ def unkernel_file(version, filename):
 @app.route('/runtime/c-image/<image_id>/<filename>')
 def c_image_file(image_id, filename):
     """The tcc image for the C runner (VC-184). unkernel reads it with Range requests."""
-    if image_id != program_code.C_IMAGE_ID or filename != program_code.C_IMAGE_FILE:
-        abort(404)
-    folder = os.path.join(app.root_path, 'vendor', 'c-image', image_id)
-    response = send_from_directory(folder, filename, mimetype='application/octet-stream', max_age=31536000)
-    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
-    return response
+    known = image_id == program_code.C_IMAGE_ID and filename == program_code.C_IMAGE_FILE
+    return runtime_file(known, os.path.join(app.root_path, 'vendor', 'c-image', image_id), filename,
+                        'application/octet-stream')
 
 @app.route('/api/import-quiz-md/template')
 @teacher_required

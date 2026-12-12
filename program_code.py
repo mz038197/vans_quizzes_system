@@ -404,7 +404,8 @@ PYODIDE_VERSION = '314.0.8'
 PYODIDE_FILES = frozenset({'pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip',
                            'pyodide-lock.json'})
 # The URL has the version, so a browser can keep a file for one year without a check.
-RUNTIME_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+RUNTIME_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
+RUNTIME_CACHE_CONTROL = f'public, max-age={RUNTIME_MAX_AGE_SECONDS}, immutable'
 
 
 # The CodeMirror 6 bundle of the take page (tools/codemirror/build.mjs writes static/js/vendor/codemirror/<version>/).
