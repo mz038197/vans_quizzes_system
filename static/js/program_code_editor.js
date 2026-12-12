@@ -7,13 +7,15 @@
 //   editor.read()          {data} to save, or {error}
 // The server makes the salt, the Test Case ids of new Test Cases and the digests; this editor sends only the id
 // that a Test Case had when it was loaded.
-// 「用參考解答產生輸出」 (VC-183) runs the Reference Solution with the shared runner (static/js/runner/) and fills
+// 「用參考解答產生輸出」 (VC-183, C: VC-184) runs the Reference Solution with the shared runner (static/js/runner/) and fills
 // each expected output. It shows the time of each Test Case and a warning when a case uses more than half of the
 // Case Time Limit; the save still works. An output that the teacher changed after that is marked. Times are not saved.
 (function () {
     const script = document.currentScript;
     const RUNNER_URL = script && script.dataset.runnerUrl;
     const PYODIDE_INDEX_URL = script && script.dataset.pyodideIndexUrl;
+    const UNKERNEL_URL = script && script.dataset.unkernelUrl;
+    const C_IMAGE_URL = script && script.dataset.cImageUrl;
 
     const DEFAULT_TIME_LIMIT_MS = 5000;
     const MIN_TIME_LIMIT_MS = 1000;
@@ -168,7 +170,7 @@
                 generateStatus.textContent = '正在準備執行環境…';
                 const lib = await import(RUNNER_URL);
                 outputChangedFn = lib.outputChanged;
-                const runner = lib.getRunner({ pyodideIndexURL: PYODIDE_INDEX_URL });
+                const runner = lib.getRunner({ pyodideIndexURL: PYODIDE_INDEX_URL, unkernelURL: UNKERNEL_URL, cImageURL: C_IMAGE_URL });
                 await runner.prepare(language.value);
                 generateStatus.textContent = `正在執行參考解答（0 / ${rows.length}）…`;
                 const result = await runner.run({
