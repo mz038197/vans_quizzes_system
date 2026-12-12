@@ -146,3 +146,72 @@ test('run: a compile message over 64 KiB is cut to 64 KiB', async () => {
   const result = await runner.run({ language: 'c', source: '', cases: cases('echo:1') });
   assert.equal(result.compile.stderr.length, 64 * 1024);
 });
+
+test('run: a case over the time limit is timelimit, and the other cases continue', async () => {
+  const runner = createRunner({ python: fakeEngine() });
+  const result = await runner.run({
+    language: 'python', source: '', cases: cases('echo:1', 'hang', 'echo:3'), timeLimitMs: 30,
+  });
+  assert.deepEqual(result.cases.map((c) => c.outcome), ['ok', 'timelimit', 'ok']);
+  assert.equal(result.cases[1].timeMs, 30);
+  assert.equal(result.cases[2].stdout, '3');
+});
+
+test('run: timelimit comes before output-limit', async () => {
+  const engine = fakeEngine();
+  // An engine that resolves with its partial output when the time limit stops it.
+  engine.execute = ({ signal }) => new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve({ stdout: 'x'.repeat(20), stderr: '', exitCode: 137, timeMs: 31 }));
+  });
+  const runner = createRunner({ python: engine });
+  const result = await runner.run({
+    language: 'python', source: '', cases: cases('x'), timeLimitMs: 30, outputLimitBytes: 10,
+  });
+  assert.equal(result.cases[0].outcome, 'timelimit');
+  assert.equal(result.cases[0].stdout.length, 10);
+});
+
+test('run: an engine failure in one case is run-error with the message in stderr', async () => {
+  const engine = fakeEngine();
+  engine.execute = async () => { throw new Error('worker crashed'); };
+  const runner = createRunner({ python: engine });
+  const result = await runner.run({ language: 'python', source: '', cases: cases('x') });
+  assert.equal(result.cases[0].outcome, 'run-error');
+  assert.match(result.cases[0].stderr, /worker crashed/);
+});
+
+test('run: after the signal, run() returns, and the running and later cases are aborted', async () => {
+  const stop = new AbortController();
+  const runner = createRunner({ python: fakeEngine() });
+  const pending = runner.run({
+    language: 'python', source: '', cases: cases('echo:1', 'hang', 'echo:3'),
+    timeLimitMs: 10000, signal: stop.signal,
+    onProgress: ({ done }) => { if (done === 1) setTimeout(() => stop.abort(), 5); },
+  });
+  const result = await pending;
+  assert.deepEqual(result.cases.map((c) => [c.id, c.outcome]), [
+    ['t1', 'ok'], ['t2', 'aborted'], ['t3', 'aborted'],
+  ]);
+});
+
+test('run: a signal that is already aborted runs no case', async () => {
+  const engine = fakeEngine();
+  const runner = createRunner({ python: engine });
+  const result = await runner.run({
+    language: 'python', source: '', cases: cases('echo:1', 'echo:2'), signal: AbortSignal.abort(),
+  });
+  assert.deepEqual(result.cases.map((c) => c.outcome), ['aborted', 'aborted']);
+  assert.deepEqual(engine.calls.execute, []);
+});
+
+test('run: onProgress is called once for each finished case', async () => {
+  const calls = [];
+  const runner = createRunner({ python: fakeEngine() });
+  await runner.run({
+    language: 'python', source: '', cases: cases('echo:1', 'hang', 'exit:2'), timeLimitMs: 20,
+    onProgress: ({ done, total, result }) => calls.push([done, total, result.id, result.outcome]),
+  });
+  assert.deepEqual(calls, [
+    [1, 3, 't1', 'ok'], [2, 3, 't2', 'timelimit'], [3, 3, 't3', 'run-error'],
+  ]);
+});

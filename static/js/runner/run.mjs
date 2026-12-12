@@ -10,6 +10,15 @@
 //       Promise<{ stdout, stderr, exitCode, timeMs }>
 //     timeMs counts only the student program. When signal aborts, execute()
 //     must stop the program and settle soon (resolve or reject).
+//
+// createRunner({ c, python }) returns { prepare(language), run({...}) }.
+// run({ language, source, cases: [{ id, input }], timeLimitMs, outputLimitBytes, signal, onProgress })
+// returns { compile: { ok: true } | { ok: false, stderr },
+//           cases: [{ id, outcome, stdout, stderr, exitCode, timeMs }] }.
+// outcome is 'ok', 'timelimit', 'output-limit', 'run-error' or 'aborted'.
+// A compile failure gives cases: []. After signal aborts, run() returns normally
+// and the running and later cases are 'aborted'. onProgress({ done, total, result })
+// runs once for each finished case. run() calls prepare() first when needed.
 
 export const OUTPUT_LIMIT_BYTES = 1024 * 1024;
 export const STDERR_LIMIT_BYTES = 64 * 1024;
@@ -30,6 +39,10 @@ function cutToBytes(text, maxBytes) {
   // A byte 10xxxxxx continues a character; step back to the start of that character.
   while (end > 0 && (bytes[end] & 0xc0) === 0x80) end -= 1;
   return decoder.decode(bytes.subarray(0, end));
+}
+
+function abortedCase(id) {
+  return { id, outcome: 'aborted', stdout: '', stderr: '', exitCode: null, timeMs: null };
 }
 
 function caseOutcome({ stdout, exitCode }, outputLimitBytes) {
@@ -56,7 +69,37 @@ export function createRunner(engines) {
     return prepared.get(language);
   }
 
-  async function run({ language, source, cases, outputLimitBytes = OUTPUT_LIMIT_BYTES }) {
+  // Run one case with its own time limit. The stop signal also stops it.
+  // Returns { timedOut, stopped, result, error }.
+  async function executeCase(engine, { source, input, timeLimitMs, outputLimitBytes, signal }) {
+    const controller = new AbortController();
+    let timedOut = false;
+    let stopped = false;
+    const onStop = () => {
+      stopped = true;
+      controller.abort();
+    };
+    signal?.addEventListener('abort', onStop);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeLimitMs);
+    try {
+      const result = await engine.execute({ source, input, signal: controller.signal, outputLimitBytes });
+      return { timedOut, stopped, result };
+    } catch (error) {
+      return { timedOut, stopped, error };
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onStop);
+    }
+  }
+
+  async function run({
+    language, source, cases,
+    timeLimitMs = DEFAULT_TIME_LIMIT_MS, outputLimitBytes = OUTPUT_LIMIT_BYTES,
+    signal, onProgress,
+  }) {
     const engine = engineFor(language);
     await prepare(language);
     const compile = await engine.compile(source);
@@ -65,15 +108,28 @@ export function createRunner(engines) {
     }
     const results = [];
     for (const testCase of cases) {
-      const r = await engine.execute({ source, input: testCase.input, outputLimitBytes });
-      results.push({
+      if (signal?.aborted) {
+        results.push(abortedCase(testCase.id));
+        continue;
+      }
+      const { timedOut, stopped, result, error } = await executeCase(engine, {
+        source, input: testCase.input, timeLimitMs, outputLimitBytes, signal,
+      });
+      if (stopped) {
+        results.push(abortedCase(testCase.id));
+        continue;
+      }
+      const r = result ?? { stdout: '', stderr: String(error), exitCode: null, timeMs: null };
+      const caseResult = {
         id: testCase.id,
-        outcome: caseOutcome(r, outputLimitBytes),
+        outcome: timedOut ? 'timelimit' : caseOutcome(r, outputLimitBytes),
         stdout: cutToBytes(r.stdout, outputLimitBytes),
         stderr: cutToBytes(r.stderr, STDERR_LIMIT_BYTES),
         exitCode: r.exitCode,
-        timeMs: r.timeMs,
-      });
+        timeMs: timedOut ? timeLimitMs : r.timeMs,
+      };
+      results.push(caseResult);
+      onProgress?.({ done: results.length, total: cases.length, result: caseResult });
     }
     return { compile, cases: results };
   }
