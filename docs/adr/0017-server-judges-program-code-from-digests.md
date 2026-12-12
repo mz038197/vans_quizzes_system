@@ -21,7 +21,7 @@ The digest hides the expected output of a hidden Test Case. So a student cannot 
 ## Which Judging counts
 
 - The score of a question comes from the last Judging of that question in the Take. No program runs at hand-in.
-- Until hand-in, each 程式題 keeps its program and its last Judging in `localStorage` (`program__<question id>`). Other question types keep no answer in `localStorage`. We do this because a Judging can take many seconds, and a page reload must not lose it.
+- Until hand-in, each 程式題 keeps its program and its last Judging in `localStorage` (`program_<takeKey>_<question id>`). Other question types keep no answer in `localStorage`. We do this because a Judging can take many seconds, and a page reload must not lose it.
 
 ## The stored answer
 
