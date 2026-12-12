@@ -13,7 +13,7 @@ A teacher-owned collection of questions. Students reach it only through a Class 
 _Avoid_: Exam, test paper, quiz set
 
 **Time Limit**:
-An optional duration, in minutes, that a Class Session sets for one Quiz Bank it offers: how long one Take of that Quiz Bank may last. A Quiz Bank on its own has no Time Limit; it is only the questions. When set, it applies to both fixed and practice Takes. It is separate from the Class Session's start and end, which decide when a Take may happen at all. It can change only before the Class Session starts. When unset, the Take shows Elapsed Time counting up instead of a countdown.
+An optional duration, in minutes, that a Class Session sets for one Quiz Bank it offers: how long one Take of that Quiz Bank may last. A Quiz Bank on its own has no Time Limit; it is only the questions. When set, it applies to both fixed and practice Takes. It is separate from the Class Session's start and end, which decide when a Take may happen at all. It can change only before the Class Session starts. When unset, the Take shows Elapsed Time counting up instead of a countdown. It is not the Case Time Limit of a 程式題.
 _Avoid_: Exam duration, deadline, timeout (as the setting name)
 
 **Fragment** (程式片段):
@@ -25,15 +25,23 @@ A place in a program that the student fills: a whole row, or a part of a line. I
 _Avoid_: Blank (that is the fill-in question), drop zone
 
 **Test Case** (測資):
-One input and its expected output for a 程式題 (`program_code`). A Test Case is public or hidden: the student sees the input and the expected output of a public one and can run it, and sees only pass or fail for a hidden one.
+One input and its expected output for a 程式題 (`program_code`). A Test Case is public or hidden: the student sees the input and the expected output of a public one and can run it, and sees only the Verdict of a hidden one. Every 程式題 has at least one public Test Case.
 _Avoid_: Test data, testcase, 範例 (as the concept name)
 
+**Case Time Limit** (每筆時間限制):
+The longest time, in milliseconds, that a student's 程式題 program may run on one Test Case. Each 程式題 has one, and it applies to each of its Test Cases. It counts only the student program, not the time to load or compile. It is not the Time Limit of a Take.
+_Avoid_: Time Limit (that is the Take), timeout, 時限 (alone)
+
+**Reference Solution** (參考解答):
+The Teacher's correct program for a 程式題, stored with the question. It can make the expected outputs of the Test Cases. Students never see it.
+_Avoid_: Answer key, 標準答案, model answer
+
 **Verdict** (判定):
-The result of one Test Case after one run of a student's 程式題 program. It is one of: 通過 (correct), 答案錯誤 (wrong-answer), 逾時 (timelimit), 執行錯誤 (run-error), 輸出超過上限 (output-limit), 編譯錯誤 (compiler-error).
+The result of one Test Case after one run of a student's 程式題 program. It is one of: 通過 (correct), 答案錯誤 (wrong-answer), 逾時 (timelimit), 執行錯誤 (run-error), 輸出超過上限 (output-limit), 編譯錯誤 (compiler-error). A Test Case that was stopped, or that the last Judging did not run (未執行), has no Verdict and does not score.
 _Avoid_: Result, status, 狀態 (as the concept name)
 
 **Judging** (評分):
-One run of all the Test Cases of a 程式題 (`program_code`) that the student starts during a Take, which gives a Verdict for each Test Case. Only the last Judging of a question in a Take counts for the score. A run of only the public Test Cases is not a Judging and does not count.
+One run of all the Test Cases of a 程式題 (`program_code`) that the student starts during a Take, which gives a Verdict for each Test Case. Only the last Judging of a question in a Take counts for the score; a 程式題 with no Judging is unanswered. The student cannot stop a Judging, and no program runs at hand-in. A run of only the public Test Cases is not a Judging and does not count.
 _Avoid_: Submit (too close to Submission), 提交, Run (as a noun)
 
 **Take**:
@@ -49,7 +57,7 @@ A student-set toggle on a question during a Take meaning “come back to this la
 _Avoid_: Bookmark, deferred, mark for grading, difficult tag (as the concept name)
 
 **Submission**:
-A student's completed set of answers for one Take of one Quiz Bank in one Class Session, including score, when it was handed in, Elapsed Time, the Take Order for that Take, and which questions still had a Review Flag at hand-in. Hand-in time is shown in UTC+8.
+A student's completed set of answers for one Take of one Quiz Bank in one Class Session, including score, when it was handed in, Elapsed Time, the Take Order for that Take, and which questions still had a Review Flag at hand-in. For a 程式題 it keeps the program and the Verdicts of the last Judging, and that score stays fixed when the Teacher changes the Test Cases later. Hand-in time is shown in UTC+8.
 _Avoid_: Attempt, result record (for the persisted hand-in itself)
 
 **Result Link**:
