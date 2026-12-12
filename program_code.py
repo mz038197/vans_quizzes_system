@@ -30,7 +30,8 @@ def digest(salt, text):
 #     {"language": "python" | "c", "starter": "...", "reference_solution": "...", "time_limit_ms": 5000,
 #      "salt": "<hex>", "tests": [{"id": "<hex>", "input": "...", "output": "...", "hidden": false,
 #                                   "digest": "<hex>"}],
-#      "explanation": "...", "image": {...}}
+#      "explanation": "...", "image": {...},
+#      "outputs_stale": true}   (only on a copy to another language, until the Teacher saves it)
 
 LANGUAGES = {'python': 'Python', 'c': 'C'}
 DEFAULT_TIME_LIMIT_MS = 5000
@@ -149,12 +150,16 @@ def public_tests(data):
 
 
 def editor_view(data):
-    """What the question editor loads: the Teacher's fields and each test with its id (no salt, no digest)."""
+    """What the question editor loads: the Teacher's fields and each test with its id (no salt, no digest).
+
+    outputs_stale is True when the editor must ask the Teacher to make the expected outputs again.
+    """
     return {
         'language': data.get('language'),
         'starter': data.get('starter') or '',
         'reference_solution': data.get('reference_solution') or '',
         'time_limit_ms': data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS),
+        'outputs_stale': bool(data.get('outputs_stale')),
         'tests': [{'id': test.get('id'), 'input': test.get('input', ''), 'output': test.get('output', ''),
                    'hidden': bool(test.get('hidden'))} for test in data.get('tests') or []],
     }

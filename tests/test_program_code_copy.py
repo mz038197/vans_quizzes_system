@@ -64,3 +64,51 @@ def test_copy_without_language_keeps_the_language_with_a_new_salt_ids_and_digest
     assert all(t['id'] for t in copy['tests'])
     assert [t['digest'] for t in copy['tests']] == [
         program_code.digest(copy['salt'], '6\n'), program_code.digest(copy['salt'], '100\n')]
+
+
+def test_copy_to_another_language_clears_the_code_and_keeps_the_tests(auth_client):
+    source_id = _created_id(auth_client)
+
+    copy_id = _copied_id(auth_client, source_id, language='c')
+    copy = _stored(copy_id)
+
+    assert copy['language'] == 'c'
+    assert copy['starter'] == ''
+    assert copy['reference_solution'] == ''
+    assert copy['time_limit_ms'] == 2000
+    assert [(t['input'], t['output'], t['hidden']) for t in copy['tests']] == [
+        ('3\n', '6\n', False), ('50\n', '100\n', True)]
+    assert [t['digest'] for t in copy['tests']] == [
+        program_code.digest(copy['salt'], '6\n'), program_code.digest(copy['salt'], '100\n')]
+    assert _stored(source_id)['language'] == 'python'
+
+
+def test_the_editor_asks_to_make_the_outputs_again_only_after_a_language_change(auth_client):
+    source_id = _created_id(auth_client)
+    same_id = _copied_id(auth_client, source_id, language='python')
+    other_id = _copied_id(auth_client, source_id, language='c')
+
+    assert _editor_view(auth_client, source_id)['outputs_stale'] is False
+    assert _editor_view(auth_client, same_id)['outputs_stale'] is False
+    assert _editor_view(auth_client, other_id)['outputs_stale'] is True
+
+
+def test_saving_the_copy_removes_the_mark(auth_client):
+    copy_id = _copied_id(auth_client, _created_id(auth_client), language='c')
+    data = dict(GOOD, language='c', reference_solution='int main(){return 0;}\n', tests=[
+        dict(test, id=view_test['id'])
+        for test, view_test in zip(GOOD['tests'], _editor_view(auth_client, copy_id)['tests'])])
+
+    response = auth_client.put(f'/api/question/{copy_id}', json={'question_type': 'program_code', 'question_data': data})
+
+    assert response.status_code == 200, response.get_json()
+    assert _editor_view(auth_client, copy_id)['outputs_stale'] is False
+
+
+def test_copy_refuses_an_unknown_language(auth_client):
+    source_id = _created_id(auth_client)
+
+    response = _copy(auth_client, source_id, language='java')
+
+    assert response.status_code == 400
+    assert '語言' in response.get_json()['error']
