@@ -115,7 +115,7 @@
                 </div>
                 <div class="acts">
                     <button type="button" class="btn btn-icon" onclick="editQuestion({{ question.id }})" title="編輯" aria-label="編輯第 {{ loop.index }} 題"><i class="fas fa-pen" aria-hidden="true"></i></button>
-                    <button type="button" class="btn btn-icon" onclick="copyQuestion({{ question.id }})" title="複製" aria-label="複製第 {{ loop.index }} 題"><i class="far fa-copy" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn-icon" onclick="copyQuestion({{ question.id }}{% if question.question_type == 'program_code' %}, '{{ data.language }}'{% endif %})" title="複製" aria-label="複製第 {{ loop.index }} 題"><i class="far fa-copy" aria-hidden="true"></i></button>
                     <button type="button" class="btn btn-icon" onclick="deleteQuestion({{ question.id }})" title="刪除" aria-label="刪除第 {{ loop.index }} 題"><i class="far fa-trash-alt" aria-hidden="true"></i></button>
                 </div>
             </article>
@@ -862,9 +862,39 @@ async function editQuestion(questionId) {
     }
 }
 
-async function copyQuestion(questionId) {
+// 程式題: the Teacher chooses the language of the copy. null when cancelled.
+async function askCopyLanguage(language) {
+    const select = document.createElement('select');
+    select.className = 'inp';
+    select.setAttribute('aria-label', '複製的語言');
+    [['c', 'C'], ['python', 'Python']].forEach(([value, label]) => select.add(new Option(label, value)));
+    select.value = language;
+    const field = document.createElement('div');
+    field.className = 'fld';
+    const label = document.createElement('label');
+    label.textContent = '複製的語言';
+    const help = document.createElement('p');
+    help.className = 'help';
+    help.textContent = '選另一種語言時，起始程式碼和參考解答會清空，測資保留。存檔前請重新產生輸出。';
+    field.append(label, select, help);
+    return UI.dialog({
+        title: '複製程式題', body: field, cancelValue: null,
+        actions: [
+            { label: '取消', value: null },
+            { label: '複製', kind: 'primary', value: () => select.value },
+        ],
+    }).result;
+}
+
+async function copyQuestion(questionId, language) {
+    let options = { method: 'POST' };
+    if (language) {
+        const chosen = await askCopyLanguage(language);
+        if (!chosen) return;
+        options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: chosen }) };
+    }
     try {
-        const response = await fetch(`/api/question/${questionId}/copy`, { method: 'POST' });
+        const response = await fetch(`/api/question/${questionId}/copy`, options);
         const result = await response.json();
         if (response.ok) {
             UI.flash(result.message, 'ok');

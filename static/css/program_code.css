@@ -11,3 +11,4 @@
 .pc-problem { color: var(--danger); font-weight: 600; }
 .pc-stderr { width: 100%; max-height: 10rem; overflow: auto; margin: 0; white-space: pre-wrap; }
 .pc-test-changed { outline: 2px solid var(--warning); }
+.pc-stale { background: var(--warning-soft); color: var(--warning); border: 1px solid var(--warning); border-radius: var(--r-sm); padding: var(--s0) var(--s1); }

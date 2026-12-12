@@ -240,7 +240,7 @@ def test_the_question_api_gives_the_editor_the_fields_and_test_ids(auth_client):
 
     assert listed[question_id]['program_code'] == {
         'language': 'python', 'starter': GOOD['starter'], 'reference_solution': GOOD['reference_solution'],
-        'time_limit_ms': 5000,
+        'time_limit_ms': 5000, 'outputs_stale': False,
         'tests': [{'id': stored['tests'][0]['id'], 'input': '3\n', 'output': '6\n', 'hidden': False},
                   {'id': stored['tests'][1]['id'], 'input': '50\n', 'output': '100\n', 'hidden': True}],
     }

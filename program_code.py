@@ -30,7 +30,8 @@ def digest(salt, text):
 #     {"language": "python" | "c", "starter": "...", "reference_solution": "...", "time_limit_ms": 5000,
 #      "salt": "<hex>", "tests": [{"id": "<hex>", "input": "...", "output": "...", "hidden": false,
 #                                   "digest": "<hex>"}],
-#      "explanation": "...", "image": {...}}
+#      "explanation": "...", "image": {...},
+#      "outputs_stale": true}   (only on a copy to another language, until the Teacher saves it)
 
 LANGUAGES = {'python': 'Python', 'c': 'C'}
 DEFAULT_TIME_LIMIT_MS = 5000
@@ -108,6 +109,24 @@ def prepare_for_save(new_data, stored_data):
     return data
 
 
+def copy_data(data, language=None):
+    """The data for a copy of the 程式題 data: a new salt, new test ids and new digests.
+
+    With a language that is not the language of data, the copy has that language, no starter code and no
+    Reference Solution; it keeps the tests and marks the outputs as stale (the Teacher must make them again).
+    """
+    same_language = language is None or language == data.get('language')
+    tests = [{'input': test.get('input', ''), 'output': test.get('output', ''), 'hidden': bool(test.get('hidden'))}
+             for test in data.get('tests') or []]
+    new_data = dict(data, tests=tests)
+    if not same_language:
+        new_data.update(language=language, starter='', reference_solution='')
+    copy = prepare_for_save(new_data, None)
+    if not same_language or data.get('outputs_stale'):
+        copy['outputs_stale'] = True
+    return copy
+
+
 def _new_test_id(taken):
     while True:
         test_id = secrets.token_hex(6)
@@ -131,12 +150,16 @@ def public_tests(data):
 
 
 def editor_view(data):
-    """What the question editor loads: the Teacher's fields and each test with its id (no salt, no digest)."""
+    """What the question editor loads: the Teacher's fields and each test with its id (no salt, no digest).
+
+    outputs_stale is True when the editor must ask the Teacher to make the expected outputs again.
+    """
     return {
         'language': data.get('language'),
         'starter': data.get('starter') or '',
         'reference_solution': data.get('reference_solution') or '',
         'time_limit_ms': data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS),
+        'outputs_stale': bool(data.get('outputs_stale')),
         'tests': [{'id': test.get('id'), 'input': test.get('input', ''), 'output': test.get('output', ''),
                    'hidden': bool(test.get('hidden'))} for test in data.get('tests') or []],
     }

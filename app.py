@@ -1486,6 +1486,12 @@ def manage_question(question_id):
 def copy_question(question_id):
     """Add a new Question with the same content right after the source."""
     source = owned_or_404(Question, question_id)
+    question_data = source.question_data
+    if source.question_type == 'program_code':
+        language = (request.get_json(silent=True) or {}).get('language')
+        if language is not None and language not in program_code.LANGUAGES:
+            return jsonify({'error': '請選擇語言：C 或 Python'}), 400
+        question_data = json.dumps(program_code.copy_data(source.stored_data(), language))
 
     position = source.order_index or 0
     Question.query.filter(
@@ -1497,7 +1503,7 @@ def copy_question(question_id):
         title=source.title,
         question_text=source.question_text,
         question_type=source.question_type,
-        question_data=source.question_data,
+        question_data=question_data,
         points=source.points,
         order_index=position + 1,
         category=source.category,
