@@ -178,3 +178,22 @@ RUNTIME_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 def pyodide_index_url():
     """The URL of the Pyodide folder (the indexURL of loadPyodide), with the version."""
     return f'/runtime/pyodide/{PYODIDE_VERSION}/'
+
+
+# C (VC-184): unkernel (npm unkernel, only the browser module and its kernel) and the tcc image.
+UNKERNEL_VERSION = '0.3.0-261211-8c60aa6'
+# The files of vendor/unkernel/<version>/ that the browser loads. unkernel.wasm is stored as unkernel.wasm.gz.
+UNKERNEL_FILES = frozenset({'web.mjs', '_chunks/core.mjs', '_chunks/client.mjs', 'unkernel.wasm'})
+# The id of the image that tools/c_image/build.sh made: a hash of the image tree. It is the version in the URL.
+C_IMAGE_ID = 'alpinetcc-3.24.4-21578b577e079118'
+C_IMAGE_FILE = 'alpine-tcc.erofs'
+
+
+def unkernel_module_url():
+    """The URL of the browser module of unkernel, with the version. The module finds the other files next to it."""
+    return f'/runtime/unkernel/{UNKERNEL_VERSION}/web.mjs'
+
+
+def c_image_url():
+    """The URL of the tcc image, with the image id."""
+    return f'/runtime/c-image/{C_IMAGE_ID}/{C_IMAGE_FILE}'
