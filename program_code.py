@@ -310,6 +310,75 @@ def is_fully_correct(stored_answer):
     return bool(cases) and all(isinstance(case, dict) and case.get('verdict') == CORRECT for case in cases)
 
 
+NOT_RUN_LABEL = '未執行'
+VERDICT_LABELS = {
+    'correct': '通過',
+    'wrong-answer': '答案錯誤',
+    'timelimit': '逾時',
+    'output-limit': '輸出超過上限',
+    'run-error': '執行錯誤',
+}
+
+
+def _row_time(verdict, time_ms):
+    if time_ms is None:
+        return '—'
+    if verdict == 'timelimit':
+        return f'超過 {time_ms} ms'
+    return f'{time_ms} ms'
+
+
+def result_view(data, stored_answer, points):
+    """What the result page shows of one 程式題 answer (VC-188, ADR 0017).
+
+    state is 'correct' (all passed), 'partial' (some passed) or 'wrong'. The rows follow the stored cases.
+    A row of a public Test Case that still exists has its current input and expected output; a hidden or
+    deleted one has none. added counts the Test Cases that the Submission did not judge (added later).
+    """
+    data = data if isinstance(data, dict) else {}
+    answer = stored_answer if isinstance(stored_answer, dict) else {}
+    judged = answer.get('judged') if isinstance(answer.get('judged'), dict) else None
+    language = answer.get('language') or data.get('language')
+    tests = {test.get('id'): test for test in data.get('tests') or [] if isinstance(test, dict)}
+    cases = [case for case in _stored_cases(answer) if isinstance(case, dict)]
+    passed = sum(1 for case in cases if case.get('verdict') == CORRECT)
+    total = len(cases)
+    state = 'correct' if is_fully_correct(answer) else ('partial' if passed else 'wrong')
+    compile_result = judged.get('compile') if judged and isinstance(judged.get('compile'), dict) else {'ok': True}
+    compile_error = None if compile_result.get('ok') is True else (compile_result.get('stderr') or '')
+    rows = []
+    if judged and compile_error is None:
+        for number, case in enumerate(cases, 1):
+            test = tests.get(case.get('id'))
+            verdict = case.get('verdict')
+            show_io = test is not None and not test.get('hidden')
+            rows.append({
+                'number': number,
+                'hidden': bool(test.get('hidden')) if test is not None else False,
+                'deleted': test is None,
+                'verdict': verdict or 'none',
+                'label': VERDICT_LABELS.get(verdict, NOT_RUN_LABEL),
+                'time': _row_time(verdict, case.get('time_ms')),
+                'input': test.get('input', '') if show_io else None,
+                'output': test.get('output', '') if show_io else None,
+            })
+    judged_ids = {case.get('id') for case in cases}
+    return {
+        'state': state,
+        'passed': passed,
+        'total': total,
+        'score': score(answer, points),
+        'language': LANGUAGES.get(language, language or ''),
+        'judged': judged is not None,
+        'source': judged.get('source', '') if judged else '',
+        'draft_source': answer.get('draft_source'),
+        'compile_error': compile_error,
+        'rows': rows,
+        'added': sum(1 for test_id in tests if test_id not in judged_ids) if judged else 0,
+        'reference_solution': data.get('reference_solution') or '',
+    }
+
+
 def hand_in_answers(questions, answers):
     """The hand-in {question id: answer} with each 程式題 answer as the Submission stores it.
 
