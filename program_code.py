@@ -220,7 +220,8 @@ def hand_in(data, raw_answer):
     The server decides each Verdict: outcome ok is correct only when the digest is the digest of the question.
     timelimit, output-limit and run-error stay; aborted and unknown values become null. On a compile failure
     every Test Case is compiler-error (GLOSSARY: a compile error is the Verdict of each Test Case). The cases follow the Test Cases of data, in order: a missing one is null, an
-    unknown one is dropped. draft_source is stored only when it is not judged.source.
+    unknown one is dropped. draft_source is stored only when it is not judged.source. A draft_source over
+    SOURCE_LIMIT_BYTES is stored cut, not refused: it does not score, and a Time-up Hand-in must not fail.
     """
     language = data.get('language')
     if raw_answer is None:
@@ -232,7 +233,8 @@ def hand_in(data, raw_answer):
     draft = raw_answer.get('draft_source')
     if draft is not None and not isinstance(draft, str):
         raise HandInError('程式題的答案格式不正確')
-    _check_source_size(draft)
+    if draft is not None:
+        draft = _cut_to_bytes(draft, SOURCE_LIMIT_BYTES)
     judged = _judged(data, raw_answer.get('judged'))
     answer = {'language': language, 'judged': judged}
     if draft is not None and (judged is None or draft != judged['source']):

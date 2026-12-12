@@ -74,10 +74,34 @@ export function questionState({ source, judged, judging }) {
   return 'unjudged';
 }
 
-// The hand-in confirm box. questions: [{ number, state }] (number is the 題號 on the page).
+// The size of the code in bytes of UTF-8. The server keeps at most program_code.SOURCE_LIMIT_BYTES (64 KiB).
+export function sourceBytes(text) {
+  return new TextEncoder().encode(text).length;
+}
+
+export function isOverSize(text, limitBytes) {
+  return sourceBytes(text) > limitBytes;
+}
+
+// The longest start of text that has at most limitBytes bytes of UTF-8. A character is never cut in two.
+export function cutSource(text, limitBytes) {
+  if (sourceBytes(text) <= limitBytes) return text;
+  let bytes = 0;
+  let end = 0;
+  for (const ch of text) {
+    const size = sourceBytes(ch);
+    if (bytes + size > limitBytes) break;
+    bytes += size;
+    end += ch.length;
+  }
+  return text.slice(0, end);
+}
+
+// The hand-in confirm box. questions: [{ number, state, overSize }] (number is the 題號 on the page;
+// overSize: the code in the editor is over sourceLimitBytes).
 // -> { block, notes }: block is the message that stops the hand-in while a Judging runs, else null.
 // A Time-up Hand-in does not call this: it hands in at once.
-export function handInCheck(questions) {
+export function handInCheck(questions, { sourceLimitBytes = 64 * 1024 } = {}) {
   const numbers = (state) => questions.filter((q) => q.state === state).map((q) => q.number);
   const list = (ns) => `第 ${ns.join('、')} 題`;
   const running = numbers('judging');
@@ -88,6 +112,11 @@ export function handInCheck(questions) {
     notes.push(`${list(unjudged)}的程式還沒有評分，${unjudged.length > 1 ? '這幾題' : '這一題'}會是 0 分。`);
   }
   if (modified.length) notes.push(`${list(modified)}的程式在最後一次評分之後改過。分數用最後一次評分的結果。`);
+  const overSize = questions.filter((q) => q.overSize).map((q) => q.number);
+  if (overSize.length) {
+    const kib = `${Math.floor(sourceLimitBytes / 1024)} KiB`;
+    notes.push(`${list(overSize)}的程式碼超過 ${kib}。交卷時只保存前 ${kib} 的程式碼，評分結果不變。`);
+  }
   return { block: running.length ? `${list(running)}正在評分，請等評分完成再交卷` : null, notes };
 }
 

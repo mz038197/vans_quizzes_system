@@ -197,6 +197,7 @@
         data-judging-url="{{ url_for('static', filename='js/runner/judging.mjs') }}"
         data-take-state-url="{{ url_for('static', filename='js/runner/take_state.mjs') }}"
         data-take-key="{{ take_key }}"
+        data-source-limit-bytes="{{ program_code.SOURCE_LIMIT_BYTES }}"
         data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
         data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"
         data-unkernel-url="{{ program_code.unkernel_module_url() }}"

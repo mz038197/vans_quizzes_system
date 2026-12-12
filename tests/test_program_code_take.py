@@ -288,3 +288,12 @@ def test_take_page_gives_the_program_script_the_take_key_and_the_take_state_modu
 
     assert f'data-take-key="{code}-{bank_id}"' in page
     assert 'data-take-state-url="/static/js/runner/take_state.mjs"' in page
+
+
+def test_take_page_gives_the_program_script_the_source_size_limit_of_the_server(client):
+    # The take page warns about code over the limit that the server keeps at hand-in (64 KiB of UTF-8).
+    code, bank_id, _question_id, _stored = _fixed_take()
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert f'data-source-limit-bytes="{64 * 1024}"' in page

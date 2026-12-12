@@ -12,8 +12,12 @@
 //   ProgramCodeTake.clearStored()   after a hand-in: removes the program_ keys and stops all later writes.
 // root carries data-program-code (language, starter, time_limit_ms, salt) and data-tests-url (the Test Case API).
 // The script tag carries data-codemirror-url, data-case-rows-url, data-judging-url, data-runner-url,
-// data-pyodide-index-url, data-unkernel-url, data-c-image-url, data-no-jspi-message, data-take-state-url and
-// data-take-key.
+// data-pyodide-index-url, data-unkernel-url, data-c-image-url, data-no-jspi-message, data-take-state-url,
+// data-take-key and data-source-limit-bytes.
+//
+// Code over data-source-limit-bytes (program_code.SOURCE_LIMIT_BYTES, bytes of UTF-8) shows a warning under the
+// editor, and 「送出評分」 refuses it. The hand-in confirm box names the question. The hand-in sends the code in
+// the editor cut to the limit, so that a Time-up Hand-in is never refused; the last Judging does not change.
 //
 // A C question needs JSPI (VC-189). Without it, the editor still works, but 「執行」, 「送出評分」 and 「自訂輸入」
 // are off, the text of data-no-jspi-message shows above the buttons and the C runtime is not downloaded. The
@@ -45,6 +49,8 @@
     const NO_JSPI_MESSAGE = script.dataset.noJspiMessage;
     const TAKE_STATE_URL = script.dataset.takeStateUrl;
     const TAKE_KEY = script.dataset.takeKey;
+    const SOURCE_LIMIT_BYTES = Number(script.dataset.sourceLimitBytes) || 64 * 1024;
+    const SOURCE_LIMIT_TEXT = `${Math.floor(SOURCE_LIMIT_BYTES / 1024)} KiB`;
     const DRAFT_SAVE_MS = 1000;
     const PHONE = window.matchMedia('(max-width: 760px)');
 
@@ -158,6 +164,15 @@
         return readyPromise;
     }
 
+    function isOverSize(text) {
+        return Boolean(stateLib) && stateLib.isOverSize(text, SOURCE_LIMIT_BYTES);
+    }
+
+    // The code that the hand-in sends: at most SOURCE_LIMIT_BYTES (the server cuts it too).
+    function handInSource(text) {
+        return stateLib ? stateLib.cutSource(text, SOURCE_LIMIT_BYTES) : text;
+    }
+
     function save(questionId, entry) {
         if (closed || !stateLib) return;
         stateLib.writeEntry(browserStorage(), stateLib.storageKey(TAKE_KEY, questionId), entry);
@@ -209,7 +224,18 @@
 
     function handInCheck(questions) {
         if (!stateLib) return { block: null, notes: [] };
-        return stateLib.handInCheck(questions.map((q) => ({ number: q.number, state: state(q.id) })));
+        return stateLib.handInCheck(questions.map((q) => ({
+            number: q.number, state: state(q.id), overSize: isOverSize(currentCode(q.id)),
+        })), { sourceLimitBytes: SOURCE_LIMIT_BYTES });
+    }
+
+    // The code of a question: the editor, or else the stored entry ('' before its first show).
+    function currentCode(questionId) {
+        const id = String(questionId);
+        const widget = widgets.get(id);
+        if (widget) return widget.source();
+        const entry = stored.get(id);
+        return entry ? entry.draft_source : '';
     }
 
     function source(questionId) {
@@ -223,7 +249,7 @@
         const widget = widgets.get(id);
         if (widget) return widget.answer();
         const entry = stored.get(id);
-        return entry ? { language: entry.language, judged: entry.judged, draft_source: entry.draft_source } : null;
+        return entry ? { language: entry.language, judged: entry.judged, draft_source: handInSource(entry.draft_source) } : null;
     }
 
     function isJudging(questionId) {
@@ -271,6 +297,10 @@
         fallback.addEventListener('input', codeChanged);
         editorBox.appendChild(fallback);
         let editor = null;
+        const sizeWarning = el('p', 'note note-warn pc-size-warn',
+            `程式碼超過 ${SOURCE_LIMIT_TEXT}，不能送出評分。交卷時只保存前 ${SOURCE_LIMIT_TEXT} 的程式碼。請縮短程式碼。`);
+        sizeWarning.setAttribute('role', 'alert');
+        sizeWarning.hidden = true;
 
         const actions = el('div', 'pc-actions');
         const runButton = button('btn btn-primary', '執行');
@@ -304,9 +334,9 @@
             runButton.disabled = judgeButton.disabled = customButton.disabled = true;
             const warning = el('p', 'note note-warn pc-no-jspi', NO_JSPI_MESSAGE);
             warning.setAttribute('role', 'alert');
-            work.append(bar, editorBox, warning, actions, custom);
+            work.append(bar, editorBox, sizeWarning, warning, actions, custom);
         } else {
-            work.append(bar, editorBox, actions, judgingBox, results, custom);
+            work.append(bar, editorBox, sizeWarning, actions, judgingBox, results, custom);
         }
         root.appendChild(work);
 
@@ -340,13 +370,19 @@
             });
         }
 
+        function showSizeWarning() {
+            sizeWarning.hidden = !isOverSize(currentSource());
+        }
+
         function codeChanged() {
+            showSizeWarning();
             showJudgingTitle();
             stateChanged();
             clearTimeout(saveTimer);
             saveTimer = setTimeout(saveNow, DRAFT_SAVE_MS);
         }
         lastState = currentState();
+        showSizeWarning();
 
         loadCodeMirror().then(({ createCodeEditor }) => {
             const text = fallback.value;
@@ -485,6 +521,10 @@
         // 「送出評分」: all Test Cases. Public ones are compared by judge(), hidden ones by their digest.
         async function startJudging() {
             if (controller || waiting || judging || cannotRun) return;
+            if (isOverSize(currentSource())) {
+                runStatus.textContent = `程式碼超過 ${SOURCE_LIMIT_TEXT}，不能送出評分`;
+                return;
+            }
             setJudging(true);
             runStatus.textContent = '';
             try {
@@ -652,7 +692,7 @@
             answer: () => ({
                 language,
                 judged: lastJudging ? lastJudging.judged : null,
-                draft_source: currentSource(),
+                draft_source: handInSource(currentSource()),
             }),
         };
     }

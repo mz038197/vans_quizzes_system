@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 import {
   storageKey, readEntry, writeEntry, removeEntries, questionState, handInCheck, restoredJudging,
+  sourceBytes, isOverSize, cutSource,
 } from './take_state.mjs';
 
 // A Storage with the localStorage interface. throwing: every call throws (private mode, full quota).
@@ -112,6 +113,32 @@ test('handInCheck blocks the hand-in while a Judging runs', () => {
   assert.equal(check.block, '第 5 題正在評分，請等評分完成再交卷');
   assert.equal(handInCheck([{ number: 1, state: 'judging' }, { number: 4, state: 'judging' }]).block,
     '第 1、4 題正在評分，請等評分完成再交卷');
+});
+
+test('sourceBytes counts the bytes of UTF-8; isOverSize is true only over the limit', () => {
+  assert.equal(sourceBytes('ab'), 2);
+  assert.equal(sourceBytes('中'), 3);
+  assert.equal(isOverSize('x'.repeat(65536), 65536), false);
+  assert.equal(isOverSize('x'.repeat(65537), 65536), true);
+  assert.equal(isOverSize('中'.repeat(21846), 65536), true);   // 65,538 bytes
+});
+
+test('cutSource keeps the code within the limit and never cuts a character in two', () => {
+  assert.equal(cutSource('abc', 10), 'abc');
+  assert.equal(cutSource('a中中', 5), 'a中');
+  assert.equal(cutSource('a中中', 7), 'a中中');
+  assert.equal(cutSource('😀x', 3), '');
+  assert.equal(cutSource('😀x', 4), '😀');
+});
+
+test('handInCheck names the 程式題 whose code is over the size limit', () => {
+  const check = handInCheck([
+    { number: 2, state: 'judged', overSize: true }, { number: 4, state: 'unjudged', overSize: false },
+    { number: 6, state: 'modified', overSize: true },
+  ], { sourceLimitBytes: 65536 });
+  assert.equal(check.block, null);
+  assert.equal(check.notes[check.notes.length - 1],
+    '第 2、6 題的程式碼超過 64 KiB。交卷時只保存前 64 KiB 的程式碼，評分結果不變。');
 });
 
 test('handInCheck with nothing to say', () => {

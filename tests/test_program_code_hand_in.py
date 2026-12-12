@@ -249,14 +249,21 @@ def test_a_judged_source_over_64_kib_is_refused(client):
     assert _last_submission() is None
 
 
-def test_a_draft_source_over_64_kib_is_refused(client):
+def test_a_draft_source_over_64_kib_is_stored_cut_and_the_judging_still_counts(client):
+    # A Time-up Hand-in sends the editor as it is: an over-size draft must not refuse the whole Take.
     take = _take()
-    long_source = '中' * (22 * 1024)   # 66 KiB of UTF-8
+    long_source = 'a' + '中' * (22 * 1024)   # 66 KiB of UTF-8; the cut falls inside a character
 
-    response = _post(client, take, {'language': 'python', 'judged': None, 'draft_source': long_source})
+    submission = _hand_in(client, take, {'language': 'python', 'judged': _judged(_right_cases(take['stored'])),
+                                         'draft_source': long_source})
 
-    assert response.status_code == 400
-    assert _last_submission() is None
+    answer = _stored_answer(submission, take)
+    kept = answer['draft_source']
+    assert long_source.startswith(kept)
+    assert 64 * 1024 - 3 < len(kept.encode('utf-8')) <= 64 * 1024
+    assert answer['judged']['source'] == SOURCE
+    assert _verdicts(submission, take) == ['correct'] * 4
+    assert submission['score'] == submission['total']
 
 
 def test_a_source_of_exactly_64_kib_is_stored(client):
