@@ -28,7 +28,7 @@ test('the key is program_<takeKey>_<question id>, so two Class Sessions of one Q
 
 test('an entry that was written is read back', () => {
   const storage = memoryStorage();
-  const entry = { language: 'python', draft_source: 'x = 1', judged: JUDGED, saved_at: 1700000000000 };
+  const entry = { language: 'python', draft_source: 'x = 1', judged: JUDGED, saved_at: 1700000000000, judged_at: 1699999999000 };
   assert.equal(writeEntry(storage, 'k', entry), true);
   assert.deepEqual(readEntry(storage, 'k', 'python'), entry);
 });
@@ -47,7 +47,7 @@ test('no entry, bad JSON, a wrong shape or another language read as null', () =>
 test('a stored judged that is not a Judging reads as no Judging, and the code stays', () => {
   const storage = memoryStorage();
   storage.setItem('k', JSON.stringify({ language: 'python', draft_source: 'a', judged: { source: 1 }, saved_at: 1 }));
-  assert.deepEqual(readEntry(storage, 'k', 'python'), { language: 'python', draft_source: 'a', judged: null, saved_at: 1 });
+  assert.deepEqual(readEntry(storage, 'k', 'python'), { language: 'python', draft_source: 'a', judged: null, saved_at: 1, judged_at: null });
 });
 
 test('a storage that throws (private mode) reads null and writes false, and nothing throws', () => {
@@ -155,4 +155,12 @@ test('restoredJudging: a compile error, and a stored case that is no longer a Te
   }, tests, { salt: 's', timeLimitMs: 1000 });
   assert.deepEqual(gone.rows.map((r) => [r.id, r.verdict, r.label, r.time]), [['p1', 'aborted', '已停止', '—']]);
   assert.equal(gone.passed, 0);
+});
+
+test('readEntry keeps judged_at, the time of the last Judging, for the title of the Judging block', () => {
+  const storage = memoryStorage();
+  writeEntry(storage, 'k', { language: 'c', draft_source: 'int main', judged: JUDGED, saved_at: 9, judged_at: 7 });
+  assert.equal(readEntry(storage, 'k', 'c').judged_at, 7);
+  writeEntry(storage, 'k', { language: 'c', draft_source: 'int main', judged: null, saved_at: 9, judged_at: 7 });
+  assert.equal(readEntry(storage, 'k', 'c').judged_at, null);
 });

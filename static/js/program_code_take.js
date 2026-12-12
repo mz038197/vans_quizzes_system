@@ -5,9 +5,20 @@
 //   ProgramCodeTake.answer(id)      the hand-in answer { language, judged, draft_source } of question id (judged is
 //                                   the last finished Judging or null), or null before its first show.
 //   ProgramCodeTake.isJudging(id)   true while a Judging of question id runs.
+//   ProgramCodeTake.state(id)       'judging', 'modified', 'judged', 'unjudged' or 'empty' (take_state.mjs).
+//   ProgramCodeTake.handInCheck([{ number, id }]) -> { block, notes } for the hand-in confirm box.
+//   ProgramCodeTake.ready()         resolves when the stored entries are read (it never rejects).
+//   ProgramCodeTake.onChange(fn)    fn(id) runs when the state of a question changes (for the question pad).
+//   ProgramCodeTake.clearStored()   after a hand-in: removes the program_ keys and stops all later writes.
 // root carries data-program-code (language, starter, time_limit_ms, salt) and data-tests-url (the Test Case API).
 // The script tag carries data-codemirror-url, data-case-rows-url, data-judging-url, data-runner-url and
-// data-pyodide-index-url.
+// data-pyodide-index-url, data-take-state-url and data-take-key.
+//
+// localStorage (VC-187): one key program_<takeKey>_<question id> for each question, with the value
+// { language, draft_source, judged, saved_at, judged_at }. The code is saved 1 s after the last key press, and the
+// Judging when it is finished. The result of 「執行」 is not saved. A question that was not shown yet after a
+// reload still hands in its stored Judging and shows its state in the question pad. Every storage call is in
+// try/catch (take_state.mjs), so the page works in private mode.
 //
 // A Judging runs all Test Cases and cannot be stopped. During it the editor is read-only and the buttons are off.
 // It keeps going when the student goes to another question (the card is only hidden).
@@ -23,6 +34,9 @@
     const JUDGING_URL = script.dataset.judgingUrl;
     const RUNNER_URL = script.dataset.runnerUrl;
     const PYODIDE_INDEX_URL = script.dataset.pyodideIndexUrl;
+    const TAKE_STATE_URL = script.dataset.takeStateUrl;
+    const TAKE_KEY = script.dataset.takeKey;
+    const DRAFT_SAVE_MS = 1000;
     const PHONE = window.matchMedia('(max-width: 760px)');
 
     const LANGUAGE_NAMES = { python: 'Python', c: 'C' };
@@ -99,15 +113,91 @@
         return result;
     }
 
+    // ---- localStorage (take_state.mjs) ----
+
+    function browserStorage() {
+        try {
+            return window.localStorage;
+        } catch (error) {
+            return null;   // the browser does not let the page use localStorage
+        }
+    }
+
+    let stateLib = null;
+    let closed = false;          // true after the hand-in: nothing is written again
+    const stored = new Map();    // question id -> the entry read at page load, or null
+    const roots = () => Array.from(document.querySelectorAll('[data-program-code][data-question-id]'));
+    const readyPromise = import(TAKE_STATE_URL).then((lib) => {
+        stateLib = lib;
+        roots().forEach((root) => {
+            const data = JSON.parse(root.dataset.programCode);
+            const id = root.dataset.questionId;
+            stored.set(id, lib.readEntry(browserStorage(), lib.storageKey(TAKE_KEY, id), data.language));
+        });
+        emit(null);
+    }).catch(() => { /* no storage: the page works without it */ });
+
+    function ready() {
+        return readyPromise;
+    }
+
+    function save(questionId, entry) {
+        if (closed || !stateLib) return;
+        stateLib.writeEntry(browserStorage(), stateLib.storageKey(TAKE_KEY, questionId), entry);
+    }
+
+    function clearStored() {
+        closed = true;
+        widgets.forEach((widget) => widget.close());
+        if (stateLib) stateLib.removeEntries(browserStorage(), TAKE_KEY, roots().map((root) => root.dataset.questionId));
+    }
+
+    const listeners = new Set();
+    function onChange(fn) {
+        listeners.add(fn);
+    }
+    function emit(questionId) {
+        listeners.forEach((fn) => {
+            try { fn(questionId); } catch (error) { /* one listener does not stop the others */ }
+        });
+    }
+
     // ---- One question ----
 
     const widgets = new Map();   // question id -> widget
+    const mounting = new Set();
 
     function mount(root) {
         const questionId = root.dataset.questionId;
-        if (widgets.has(questionId)) return;
+        if (widgets.has(questionId) || mounting.has(questionId)) return;
         if (PHONE.matches) return;   // 請用電腦作答: no editor and no runtime
-        widgets.set(questionId, createWidget(root));
+        mounting.add(questionId);
+        // The stored code goes into the editor, so the widget waits for the stored entries (a few ms).
+        ready().then(() => {
+            widgets.set(questionId, createWidget(root, stored.get(questionId) || null));
+            mounting.delete(questionId);
+            emit(questionId);
+        });
+    }
+
+    function starterOf(questionId) {
+        const root = roots().find((r) => r.dataset.questionId === String(questionId));
+        return root ? JSON.parse(root.dataset.programCode).starter || '' : '';
+    }
+
+    // The state of a question that has a widget, or else of its stored entry.
+    function state(questionId) {
+        const id = String(questionId);
+        const widget = widgets.get(id);
+        if (widget) return widget.state();
+        const entry = stored.get(id);
+        if (!entry || !stateLib) return 'empty';
+        return stateLib.questionState({ starter: starterOf(id), source: entry.draft_source, judged: entry.judged, judging: false });
+    }
+
+    function handInCheck(questions) {
+        if (!stateLib) return { block: null, notes: [] };
+        return stateLib.handInCheck(questions.map((q) => ({ number: q.number, state: state(q.id) })));
     }
 
     function source(questionId) {
@@ -115,9 +205,13 @@
         return widget ? widget.source() : null;
     }
 
+    // A question that was not shown after a reload hands in its stored entry.
     function answer(questionId) {
-        const widget = widgets.get(String(questionId));
-        return widget ? widget.answer() : null;
+        const id = String(questionId);
+        const widget = widgets.get(id);
+        if (widget) return widget.answer();
+        const entry = stored.get(id);
+        return entry ? { language: entry.language, judged: entry.judged, draft_source: entry.draft_source } : null;
     }
 
     function isJudging(questionId) {
@@ -125,8 +219,9 @@
         return widget ? widget.isJudging() : false;
     }
 
-    function createWidget(root) {
+    function createWidget(root, entry) {
         const data = JSON.parse(root.dataset.programCode);
+        const questionId = root.dataset.questionId;
         const language = data.language;
         const timeLimitMs = data.time_limit_ms;
         const runtime = runtimeOf(language);
@@ -134,6 +229,12 @@
         let waiting = null;      // a token while a press waits for the runtime (「等待執行環境…」)
         let judging = false;     // true while a Judging runs (it cannot be stopped)
         let lastJudging = null;  // the last finished Judging: { judged, passed, total, at }
+        let saveTimer = null;
+        let lastState = null;
+        if (entry && entry.judged) {
+            // passed and total come when the Test Cases come (restoreJudging below).
+            lastJudging = { judged: entry.judged, passed: null, total: null, at: new Date(entry.judged_at || entry.saved_at || Date.now()) };
+        }
 
         // -- DOM --
         const work = el('div', 'pc-work');
@@ -151,10 +252,10 @@
         const editorBox = el('div', 'pc-editor');
         // A plain text area until CodeMirror loads, so that the student can type at once.
         const fallback = el('textarea', 'inp mono pc-fallback');
-        fallback.value = data.starter || '';
+        fallback.value = entry ? entry.draft_source : (data.starter || '');
         fallback.spellcheck = false;
         fallback.setAttribute('aria-label', '程式碼');
-        fallback.addEventListener('input', () => showJudgingTitle());
+        fallback.addEventListener('input', codeChanged);
         editorBox.appendChild(fallback);
         let editor = null;
 
@@ -193,11 +294,45 @@
             return editor ? editor.getValue() : fallback.value;
         }
 
+        // -- localStorage and the question pad --
+        function currentState() {
+            return stateLib
+                ? stateLib.questionState({ starter: data.starter || '', source: currentSource(), judged: lastJudging && lastJudging.judged, judging })
+                : (lastJudging ? 'judged' : 'empty');
+        }
+
+        function stateChanged() {
+            const now = currentState();
+            if (now === lastState) return;
+            lastState = now;
+            emit(questionId);
+        }
+
+        function saveNow() {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+            save(questionId, {
+                language,
+                draft_source: currentSource(),
+                judged: lastJudging ? lastJudging.judged : null,
+                saved_at: Date.now(),
+                judged_at: lastJudging ? lastJudging.at.getTime() : null,
+            });
+        }
+
+        function codeChanged() {
+            showJudgingTitle();
+            stateChanged();
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(saveNow, DRAFT_SAVE_MS);
+        }
+        lastState = currentState();
+
         loadCodeMirror().then(({ createCodeEditor }) => {
             const text = fallback.value;
             const hadFocus = document.activeElement === fallback;
             fallback.remove();
-            editor = createCodeEditor(editorBox, { language, doc: text, onChange: () => showJudgingTitle() });
+            editor = createCodeEditor(editorBox, { language, doc: text, onChange: codeChanged });
             if (judging) editor.setReadOnly(true);
             if (hadFocus) editor.focus();
         }).catch(() => { /* the text area stays */ });
@@ -258,6 +393,7 @@
             if (editor) editor.setReadOnly(on);
             fallback.readOnly = on;
             root.classList.toggle('pc-is-judging', on);
+            stateChanged();
         }
 
         async function start(kind) {
@@ -334,6 +470,7 @@
                 runStatus.textContent = '正在取得測資…';
                 const tests = await (testsPromise = testsPromise || fetchTests());
                 const { runner, judging: lib } = await loadLibs();
+                judgingTitle = lib.judgingTitle;
                 const code = currentSource();
                 const cases = lib.allCases(tests);
                 runStatus.textContent = '等待另一個程式執行完…';
@@ -346,7 +483,8 @@
                 });
                 const view = await lib.judgingResult(result, tests, { salt: data.salt, source: code, timeLimitMs });
                 // Each Judging replaces the one before.
-                lastJudging = { judged: view.judged, passed: view.passed, total: view.total, at: new Date(), title: lib.judgingTitle };
+                lastJudging = { judged: view.judged, passed: view.passed, total: view.total, at: new Date() };
+                saveNow();
                 runStatus.textContent = '';
                 showJudging(view);
             } catch (error) {
@@ -357,8 +495,8 @@
         }
 
         function showJudgingTitle() {
-            if (!lastJudging) return;
-            judgingHead.textContent = lastJudging.title({
+            if (!lastJudging || lastJudging.passed == null || !judgingTitle) return;
+            judgingHead.textContent = judgingTitle({
                 passed: lastJudging.passed, total: lastJudging.total, at: lastJudging.at,
                 modified: currentSource() !== lastJudging.judged.source,
             });
@@ -380,6 +518,22 @@
         }
 
         judgeButton.addEventListener('click', startJudging);
+
+        // After a reload: show the stored Judging again when the Test Cases come. stdout is not stored, so the
+        // rows have no detail.
+        let judgingTitle = null;
+        loadLibs().then(({ judging: lib }) => { judgingTitle = lib.judgingTitle; showJudgingTitle(); }).catch(() => {});
+        if (lastJudging && stateLib) {
+            const restoring = lastJudging;
+            testsPromise.then(async (tests) => {
+                const view = await stateLib.restoredJudging(restoring.judged, tests, { salt: data.salt, timeLimitMs });
+                if (lastJudging !== restoring) return;   // a new Judging was faster
+                await loadLibs().then(({ judging: lib }) => { judgingTitle = lib.judgingTitle; });
+                restoring.passed = view.passed;
+                restoring.total = view.total;
+                showJudging(view);
+            }).catch(() => { /* 重試 gets the Test Cases; the stored Judging still counts */ });
+        }
 
         stopButton.addEventListener('click', () => {
             if (waiting) {
@@ -468,6 +622,8 @@
         return {
             source: currentSource,
             isJudging: () => judging,
+            state: currentState,
+            close: () => { clearTimeout(saveTimer); saveTimer = null; },
             answer: () => ({
                 language,
                 judged: lastJudging ? lastJudging.judged : null,
@@ -476,5 +632,5 @@
         };
     }
 
-    window.ProgramCodeTake = { mount, source, answer, isJudging };
+    window.ProgramCodeTake = { mount, source, answer, isJudging, state, handInCheck, ready, onChange, clearStored };
 })();

@@ -1,6 +1,7 @@
 // The take page state of a 程式題 that lasts across a page reload (VC-187). Plain ES module: no DOM.
 //   storageKey(takeKey, questionId) -> 'program_<takeKey>_<question id>'
-//   readEntry(storage, key, language) -> { language, draft_source, judged, saved_at } or null
+//   readEntry(storage, key, language) -> { language, draft_source, judged, saved_at, judged_at } or null
+//     judged_at (ms) is the time of the last Judging, for the title of the Judging block after a reload.
 //   writeEntry(storage, key, entry) -> true, or false when the storage refuses (private mode, full quota)
 //   removeEntries(storage, takeKey, questionIds)   after a hand-in
 // storage has the localStorage interface. Every call catches the errors of the storage, so that the page still
@@ -30,11 +31,13 @@ export function readEntry(storage, key, language) {
   if (!entry || typeof entry !== 'object' || entry.language !== language || typeof entry.draft_source !== 'string') {
     return null;
   }
+  const judged = isJudged(entry.judged) ? entry.judged : null;
   return {
     language: entry.language,
     draft_source: entry.draft_source,
-    judged: isJudged(entry.judged) ? entry.judged : null,
+    judged,
     saved_at: Number.isFinite(entry.saved_at) ? entry.saved_at : null,
+    judged_at: judged && Number.isFinite(entry.judged_at) ? entry.judged_at : null,
   };
 }
 

@@ -200,3 +200,13 @@ def test_take_page_without_a_program_question_loads_no_program_code_script(clien
     page = _page(client, f'/quiz/{code}?bank={bank_id}')
 
     assert 'program_code_take' not in page
+
+
+def test_take_page_gives_the_program_script_the_take_key_and_the_take_state_module(client):
+    # VC-187: the localStorage key program_<takeKey>_<question id> needs the take key of this Take.
+    code, bank_id, _question_id, _stored = _fixed_take()
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert f'data-take-key="{code}-{bank_id}"' in page
+    assert 'data-take-state-url="/static/js/runner/take_state.mjs"' in page
