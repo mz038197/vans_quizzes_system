@@ -1,0 +1,365 @@
+// 程式題 (program_code) on the take page (VC-185): the CodeMirror 6 editor, 「執行」 and 「自訂輸入」.
+//   ProgramCodeTake.mount(root)     root is the .pc-take element of one question. It is safe to call again.
+//   ProgramCodeTake.source(id)      the code in the editor of question id, or null before its first show.
+// root carries data-program-code (language, starter, time_limit_ms, salt) and data-tests-url (the Test Case API).
+// The script tag carries data-codemirror-url, data-case-rows-url, data-runner-url and data-pyodide-index-url.
+//
+// The editor works at once. The first show of a question also starts the runtime of its language (prepare()) and
+// gets its Test Cases; the runner of the page downloads a runtime only once. A press of 「執行」 before the runtime
+// is ready shows 「等待執行環境…」 and starts by itself when it is ready.
+// On a narrow screen (the 760px breakpoint of quiz.css) the question shows only 「請用電腦作答」 and loads nothing.
+(function () {
+    const script = document.currentScript;
+    const CODEMIRROR_URL = script.dataset.codemirrorUrl;
+    const CASE_ROWS_URL = script.dataset.caseRowsUrl;
+    const RUNNER_URL = script.dataset.runnerUrl;
+    const PYODIDE_INDEX_URL = script.dataset.pyodideIndexUrl;
+    const PHONE = window.matchMedia('(max-width: 760px)');
+
+    const LANGUAGE_NAMES = { python: 'Python', c: 'C' };
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function button(className, text) {
+        const node = el('button', className, text);
+        node.type = 'button';
+        return node;
+    }
+
+    // ---- Shared by all questions of the page ----
+
+    let libs = null;
+    function loadLibs() {
+        if (!libs) {
+            libs = Promise.all([import(RUNNER_URL), import(CASE_ROWS_URL)]).then(([runnerLib, rowsLib]) => ({
+                runner: runnerLib.getRunner({ pyodideIndexURL: PYODIDE_INDEX_URL }),
+                rows: rowsLib,
+            }));
+            libs.catch(() => { libs = null; });
+        }
+        return libs;
+    }
+
+    let codeMirror = null;
+    function loadCodeMirror() {
+        if (!codeMirror) {
+            codeMirror = import(CODEMIRROR_URL);
+            codeMirror.catch(() => { codeMirror = null; });
+        }
+        return codeMirror;
+    }
+
+    // The runtime of each language: 'loading', 'ready' or 'failed'. Every question of that language listens.
+    const runtimes = {};
+    function runtimeOf(language) {
+        if (!runtimes[language]) runtimes[language] = { state: null, promise: null, listeners: new Set() };
+        return runtimes[language];
+    }
+
+    function setRuntimeState(runtime, state) {
+        runtime.state = state;
+        runtime.listeners.forEach(fn => fn(state));
+    }
+
+    function prepareRuntime(language) {
+        const runtime = runtimeOf(language);
+        if (runtime.state === 'loading' || runtime.state === 'ready') return runtime.promise;
+        setRuntimeState(runtime, 'loading');
+        runtime.promise = loadLibs()
+            .then(({ runner }) => runner.prepare(language))
+            .then(() => setRuntimeState(runtime, 'ready'), (error) => {
+                setRuntimeState(runtime, 'failed');
+                throw error;
+            });
+        runtime.promise.catch(() => {});
+        return runtime.promise;
+    }
+
+    // The page has one runner; one program runs at a time (the Python engine has one worker).
+    let queue = Promise.resolve();
+    function exclusive(task) {
+        const result = queue.then(task, task);
+        queue = result.catch(() => {});
+        return result;
+    }
+
+    // ---- One question ----
+
+    const widgets = new Map();   // question id -> widget
+
+    function mount(root) {
+        const questionId = root.dataset.questionId;
+        if (widgets.has(questionId)) return;
+        if (PHONE.matches) return;   // 請用電腦作答: no editor and no runtime
+        widgets.set(questionId, createWidget(root));
+    }
+
+    function source(questionId) {
+        const widget = widgets.get(String(questionId));
+        return widget ? widget.source() : null;
+    }
+
+    function createWidget(root) {
+        const data = JSON.parse(root.dataset.programCode);
+        const language = data.language;
+        const timeLimitMs = data.time_limit_ms;
+        const runtime = runtimeOf(language);
+        let controller = null;   // the AbortController of the run of this question
+        let waiting = null;      // a token while a press waits for the runtime (「等待執行環境…」)
+
+        // -- DOM --
+        const work = el('div', 'pc-work');
+        const bar = el('div', 'pc-bar');
+        bar.appendChild(el('span', 'badge', LANGUAGE_NAMES[language] || language));
+        const status = el('div', 'pc-runtime');
+        status.setAttribute('role', 'status');
+        const statusText = el('span', 'pc-runtime-text');
+        const progress = el('progress', 'pc-runtime-bar');
+        progress.setAttribute('aria-label', '執行環境下載進度');
+        const retry = button('btn', '重試');
+        status.append(statusText, progress, retry);
+        bar.appendChild(status);
+
+        const editorBox = el('div', 'pc-editor');
+        // A plain text area until CodeMirror loads, so that the student can type at once.
+        const fallback = el('textarea', 'inp mono pc-fallback');
+        fallback.value = data.starter || '';
+        fallback.spellcheck = false;
+        fallback.setAttribute('aria-label', '程式碼');
+        editorBox.appendChild(fallback);
+        let editor = null;
+
+        const actions = el('div', 'pc-actions');
+        const runButton = button('btn btn-primary', '執行');
+        const stopButton = button('btn', '停止');
+        stopButton.hidden = true;
+        const runStatus = el('span', 'pc-run-status muted small');
+        runStatus.setAttribute('aria-live', 'polite');
+        actions.append(runButton, stopButton, runStatus);
+
+        const results = el('div', 'pc-results');
+
+        const custom = el('details', 'pc-custom');
+        custom.appendChild(el('summary', '', '自訂輸入'));
+        const customInput = el('textarea', 'inp mono pc-custom-input');
+        customInput.rows = 4;
+        customInput.spellcheck = false;
+        customInput.setAttribute('aria-label', '自訂輸入（stdin）');
+        const customButton = button('btn', '用自訂輸入執行');
+        const customOut = el('div', 'pc-custom-out');
+        custom.append(customInput, customButton, customOut);
+
+        work.append(bar, editorBox, actions, results, custom);
+        root.appendChild(work);
+
+        function currentSource() {
+            return editor ? editor.getValue() : fallback.value;
+        }
+
+        loadCodeMirror().then(({ createCodeEditor }) => {
+            const text = fallback.value;
+            const hadFocus = document.activeElement === fallback;
+            fallback.remove();
+            editor = createCodeEditor(editorBox, { language, doc: text });
+            if (hadFocus) editor.focus();
+        }).catch(() => { /* the text area stays */ });
+
+        // -- Runtime status --
+        function showRuntime(state) {
+            status.dataset.state = state || '';
+            progress.hidden = state !== 'loading';
+            retry.hidden = state !== 'failed';
+            if (state === 'loading') statusText.textContent = '正在下載執行環境…';
+            else if (state === 'ready') statusText.textContent = '執行環境已就緒';
+            else if (state === 'failed') statusText.textContent = '執行環境下載失敗';
+            else statusText.textContent = '';
+            if (state === 'failed' && waiting) {
+                waiting = null;
+                setRunning(false);
+                runStatus.textContent = '';
+            }
+        }
+        runtime.listeners.add(showRuntime);
+        retry.addEventListener('click', () => {
+            prepareRuntime(language);
+            testsPromise = testsPromise || fetchTests();
+        });
+
+        // -- Test Cases (the Test Case API) --
+        function fetchTests() {
+            const promise = fetch(root.dataset.testsUrl, { cache: 'no-store' }).then(async (response) => {
+                const body = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(body.error || '無法取得測資');
+                return body.tests;
+            });
+            promise.catch(() => { if (testsPromise === promise) testsPromise = null; });
+            return promise;
+        }
+        let testsPromise = fetchTests();
+        testsPromise.catch(() => {});
+        prepareRuntime(language);
+        showRuntime(runtime.state);
+
+        // -- 執行, 停止 and 自訂輸入 --
+
+        function setRunning(on) {
+            runButton.disabled = on;
+            customButton.disabled = on;
+            stopButton.hidden = !on;
+        }
+
+        async function start(kind) {
+            if (controller || waiting) return;
+            setRunning(true);
+            if (runtime.state !== 'ready') {
+                const token = {};
+                waiting = token;
+                runStatus.textContent = '等待執行環境…';
+                try {
+                    await prepareRuntime(language);
+                } catch (error) {
+                    return;   // showRuntime('failed') ends the wait
+                }
+                if (waiting !== token) return;   // 停止 during the wait
+                waiting = null;
+            }
+            controller = new AbortController();
+            const signal = controller.signal;
+            try {
+                if (kind === 'run') await runPublic(signal);
+                else await runCustom(signal);
+            } catch (error) {
+                runStatus.textContent = `無法執行：${error && error.message || error}`;
+            } finally {
+                controller = null;
+                setRunning(false);
+            }
+        }
+
+        async function runPublic(signal) {
+            runStatus.textContent = '正在取得測資…';
+            const tests = await (testsPromise = testsPromise || fetchTests());
+            const { runner, rows } = await loadLibs();
+            const cases = rows.publicCases(tests);
+            const code = currentSource();
+            runStatus.textContent = signal.aborted ? '' : '等待另一個程式執行完…';
+            const result = await exclusive(() => {
+                runStatus.textContent = `正在執行（0 / ${cases.length} 筆）…`;
+                return runner.run({
+                    language, source: code, cases, timeLimitMs, signal,
+                    onProgress: ({ done, total }) => { runStatus.textContent = `正在執行（${done} / ${total} 筆）…`; },
+                });
+            });
+            runStatus.textContent = signal.aborted ? '已停止' : '';
+            showRows(rows.runRows(result, tests, timeLimitMs));
+        }
+
+        async function runCustom(signal) {
+            const { runner } = await loadLibs();
+            const code = currentSource();
+            customOut.textContent = '';
+            runStatus.textContent = '等待另一個程式執行完…';
+            const result = await exclusive(() => {
+                runStatus.textContent = '正在用自訂輸入執行…';
+                return runner.run({
+                    language, source: code, cases: [{ id: 'custom', input: customInput.value }], timeLimitMs, signal,
+                });
+            });
+            runStatus.textContent = '';
+            showCustom(result);
+        }
+
+        stopButton.addEventListener('click', () => {
+            if (waiting) {
+                waiting = null;
+                setRunning(false);
+                runStatus.textContent = '';
+            }
+            if (controller) controller.abort();
+        });
+        runButton.addEventListener('click', () => start('run'));
+        customButton.addEventListener('click', () => start('custom'));
+
+        // -- Results --
+        function ioBlock(title, text) {
+            const box = el('div', 'pc-io');
+            box.appendChild(el('div', 'pc-io-h', title));
+            box.appendChild(el('pre', 'mono pc-io-text', text));
+            return box;
+        }
+
+        function showRows(view) {
+            results.textContent = '';
+            if (view.compileError != null) {
+                results.appendChild(el('p', 'pc-problem', '編譯錯誤'));
+                results.appendChild(el('pre', 'mono pc-stderr', view.compileError));
+                return;
+            }
+            const list = el('div', 'pc-cases');
+            view.rows.forEach((row) => list.appendChild(caseRow(row)));
+            results.appendChild(list);
+        }
+
+        // One Test Case row: 編號, 公開 / 隱藏, the Verdict in Chinese and the time. A failed row opens to show
+        // the input, the expected output and the student output side by side, then the first different token,
+        // then stderr (closed). The result page (VC-188) uses the same classes.
+        function caseRow(row) {
+            const head = el('span', 'pc-case-h');
+            head.append(
+                el('span', 'pc-case-no', `#${row.number}`),
+                el('span', 'pc-case-kind', row.hidden ? '隱藏' : '公開'),
+                el('span', `pc-verdict pc-v-${row.verdict}`, row.label),
+                el('span', 'pc-case-time', row.time),
+            );
+            if (!row.detail) {
+                const line = el('div', 'pc-case');
+                line.appendChild(head);
+                return line;
+            }
+            const box = el('details', 'pc-case');
+            const summary = el('summary');
+            summary.appendChild(head);
+            box.appendChild(summary);
+            const sides = el('div', 'pc-case-io');
+            sides.append(ioBlock('輸入', row.detail.input), ioBlock('預期輸出', row.detail.expected),
+                ioBlock('你的輸出', row.detail.actual));
+            box.appendChild(sides);
+            if (row.detail.message) box.appendChild(el('p', 'pc-diff', row.detail.message));
+            if (row.detail.stderr) {
+                const err = el('details', 'pc-case-stderr');
+                err.appendChild(el('summary', '', 'stderr'));
+                err.appendChild(el('pre', 'mono pc-stderr', row.detail.stderr));
+                box.appendChild(err);
+            }
+            if (row.verdict === 'wrong-answer') box.open = true;
+            return box;
+        }
+
+        // 自訂輸入 shows stdout and stderr only, with no Verdict.
+        function showCustom(result) {
+            customOut.textContent = '';
+            if (!result.compile.ok) {
+                customOut.appendChild(ioBlock('stderr', result.compile.stderr));
+                return;
+            }
+            const c = result.cases[0];
+            if (c.outcome === 'aborted') {
+                customOut.appendChild(el('p', 'muted small', '已停止'));
+                return;
+            }
+            if (c.outcome === 'timelimit') customOut.appendChild(el('p', 'muted small', `程式超過 ${timeLimitMs} ms，已停止。`));
+            const sides = el('div', 'pc-custom-io');
+            sides.append(ioBlock('stdout', c.stdout), ioBlock('stderr', c.stderr));
+            customOut.appendChild(sides);
+        }
+
+        return { source: currentSource };
+    }
+
+    window.ProgramCodeTake = { mount, source };
+})();

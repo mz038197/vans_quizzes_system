@@ -1665,6 +1665,17 @@ def pyodide_file(version, filename):
     return response
 
 
+@app.route('/runtime/codemirror/<version>/<filename>')
+def codemirror_file(version, filename):
+    """The CodeMirror 6 bundle of the take page (VC-185). The version is in the URL, so the cache is long."""
+    if version != program_code.CODEMIRROR_VERSION or filename != program_code.CODEMIRROR_FILE:
+        abort(404)
+    folder = os.path.join(app.root_path, 'static', 'js', 'vendor', 'codemirror', version)
+    response = send_from_directory(folder, filename, mimetype='text/javascript', max_age=31536000)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
+
 @app.route('/api/import-quiz-md/template')
 @teacher_required
 def download_import_template():

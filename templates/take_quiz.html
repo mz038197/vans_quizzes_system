@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown_fill.css') }}">
+{% if questions|selectattr('question_type', 'equalto', 'program_code')|list %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_code.css') }}">
+{% endif %}
 {% endblock %}
 
 {% block main_class %}qz-wide{% endblock %}
@@ -88,9 +91,26 @@
                     <i class="far fa-flag" aria-hidden="true"></i> <span class="lbl">稍後再看</span>
                 </button>
             </div>
+            {% if question.question_type == 'program_code' %}
+            <!-- 程式題：左邊題目，右邊編輯器 (VC-185)。手機只顯示「請用電腦作答」。 -->
+            <div class="pc-split">
+                <div class="pc-statement">
+                    <div class="question-text">{{ question.question_text | trim }}</div>
+                    {% if question.image and question.image.data_url %}
+                    <img src="{{ question.image.data_url }}" alt="題目附圖" class="question-image" loading="lazy">
+                    {% endif %}
+                </div>
+                <div class="pc-take mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}"
+                     data-program-code='{{ question.program_code|tojson }}'
+                     data-tests-url="{{ url_for('program_code_tests', code=student_code, question_id=question.id, bank=quiz_bank.id) }}">
+                    <p class="note note-warn pc-phone">請用電腦作答</p>
+                </div>
+            </div>
+            {% else %}
             <div class="question-text">{{ question.question_text | trim }}</div>
             {% if question.image and question.image.data_url %}
             <img src="{{ question.image.data_url }}" alt="題目附圖" class="question-image" loading="lazy">
+            {% endif %}
             {% endif %}
 
             {% if question.question_type == 'single_choice' %}
@@ -140,10 +160,6 @@
             {% elif question.question_type == 'parsons' %}
             <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ question.parsons|tojson }}'></div>
 
-            {% elif question.question_type == 'program_code' %}
-            <div class="pc-take mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}"
-                 data-program-code='{{ question.program_code|tojson }}'
-                 data-tests-url="{{ url_for('program_code_tests', code=student_code, question_id=question.id, bank=quiz_bank.id) }}"></div>
             {% endif %}
 
             <div class="qz-nav-q">
@@ -168,6 +184,13 @@
 <script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
 <script src="{{ url_for('static', filename='js/program_rows.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
+{% if questions|selectattr('question_type', 'equalto', 'program_code')|list %}
+<script src="{{ url_for('static', filename='js/program_code_take.js') }}"
+        data-codemirror-url="{{ program_code.codemirror_url() }}"
+        data-case-rows-url="{{ url_for('static', filename='js/runner/case_rows.mjs') }}"
+        data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
+        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"></script>
+{% endif %}
 <script>
 let currentQuestionIndex = 0;
 let totalQuestions = {{ questions|length }};
@@ -569,6 +592,7 @@ function showQuestion(index) {
 
         initializeParsons(questions[index]);
         initializeDropdownFill(questions[index]);
+        initializeProgramCode(questions[index]);
 
         if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
             MathJax.typesetPromise([questions[index]]).catch((err) => console.log('MathJax typeset error:', err));
@@ -656,6 +680,14 @@ function initializeDropdownFill(questionElement) {
         studentAnswers[questionId] = { slot_answers: slots };
         renderQuestionPad();
     });
+}
+
+// ---- 程式題 (ProgramCodeTake): the editor, 「執行」 and 「自訂輸入」 ----
+// The first show of a 程式題 loads its editor and starts the runtime of its language (prepare()).
+function initializeProgramCode(questionElement) {
+    const root = questionElement.querySelector('[data-program-code]');
+    if (!root || !window.ProgramCodeTake) return;
+    ProgramCodeTake.mount(root);
 }
 
 // Text fields and drop-down lists

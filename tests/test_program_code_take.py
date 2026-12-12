@@ -164,3 +164,39 @@ def test_tests_api_refuses_a_practice_question_that_the_draw_did_not_pick(client
 
     assert client.get(_tests_url(code, bank_id, drawn)).status_code == 200
     assert client.get(_tests_url(code, bank_id, not_drawn)).status_code == 404
+
+
+# ---- the editor bundle and the runner URLs on the take page ----
+
+def test_codemirror_bundle_is_served_at_a_url_with_its_version_and_long_cache(client):
+    url = program_code.codemirror_url()
+    assert url == f'/runtime/codemirror/{program_code.CODEMIRROR_VERSION}/codemirror.mjs'
+
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert response.headers['Content-Type'].startswith('text/javascript')
+    assert response.headers['Cache-Control'] == program_code.RUNTIME_CACHE_CONTROL
+    assert b'createCodeEditor' in response.data
+    response.close()
+    assert client.get('/runtime/codemirror/0.0.1/codemirror.mjs').status_code == 404
+    assert client.get(f'/runtime/codemirror/{program_code.CODEMIRROR_VERSION}/other.mjs').status_code == 404
+
+
+def test_take_page_with_a_program_question_says_where_the_editor_and_the_runner_are(client):
+    code, bank_id, _question_id, _stored = _fixed_take()
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert f'data-codemirror-url="{program_code.codemirror_url()}"' in page
+    assert 'data-runner-url="/static/js/runner/browser_runner.mjs"' in page
+    assert f'data-pyodide-index-url="{program_code.pyodide_index_url()}"' in page
+
+
+def test_take_page_without_a_program_question_loads_no_program_code_script(client):
+    bank_id = make_bank('No Program')
+    code = make_class_session({'quiz_bank_id': bank_id})
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert 'program_code_take' not in page

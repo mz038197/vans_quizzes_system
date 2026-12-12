@@ -202,6 +202,16 @@ PYODIDE_FILES = frozenset({'pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm',
 RUNTIME_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 
 
+# The CodeMirror 6 bundle of the take page (tools/codemirror/build.mjs writes static/js/vendor/codemirror/<version>/).
+CODEMIRROR_VERSION = '6.44.3-1'
+CODEMIRROR_FILE = 'codemirror.mjs'
+
+
+def codemirror_url():
+    """The URL of the CodeMirror 6 bundle, with the version."""
+    return f'/runtime/codemirror/{CODEMIRROR_VERSION}/{CODEMIRROR_FILE}'
+
+
 def pyodide_index_url():
     """The URL of the Pyodide folder (the indexURL of loadPyodide), with the version."""
     return f'/runtime/pyodide/{PYODIDE_VERSION}/'

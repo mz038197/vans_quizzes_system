@@ -12,3 +12,55 @@
 .pc-stderr { width: 100%; max-height: 10rem; overflow: auto; margin: 0; white-space: pre-wrap; }
 .pc-test-changed { outline: 2px solid var(--warning); }
 .pc-stale { background: var(--warning-soft); color: var(--warning); border: 1px solid var(--warning); border-radius: var(--r-sm); padding: var(--s0) var(--s1); }
+
+/* 程式題 on the take page (VC-185): the statement on the left, the editor on the right */
+.pc-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s3); align-items: start; }
+.pc-work { display: grid; gap: var(--s1-5); }
+.pc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.pc-runtime { display: flex; align-items: center; gap: var(--s1); font-size: var(--fs-xs); color: var(--muted); }
+.pc-runtime[data-state="ready"] { color: var(--success); }
+.pc-runtime[data-state="failed"] { color: var(--danger); font-weight: 600; }
+.pc-runtime-bar { width: 8rem; }
+.pc-runtime-bar[hidden], .pc-runtime .btn[hidden] { display: none; }
+.pc-editor { border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); }
+.pc-editor .cm-editor { min-height: 18rem; max-height: 70vh; font-size: var(--fs-sm); }
+.pc-editor .cm-scroller { font-family: var(--mono); }
+.pc-editor .cm-editor.cm-focused { outline: 2px solid var(--focus); }
+.pc-fallback { width: 100%; min-height: 18rem; border: 0; resize: vertical; tab-size: 4; }
+.pc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.pc-actions .btn[hidden] { display: none; }
+.pc-results:empty { display: none; }
+
+/* Test Case rows: the take page and the result page (VC-188) use these classes */
+.pc-cases { display: grid; gap: var(--s0); }
+.pc-case { border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s0) var(--s1); }
+.pc-case > summary { cursor: pointer; list-style-position: outside; }
+.pc-case-h { display: inline-grid; grid-template-columns: 3.5em 3em minmax(6em, auto) auto; gap: var(--s1); align-items: center; }
+.pc-case-no { font-family: var(--mono); color: var(--muted); }
+.pc-case-kind { font-size: var(--fs-xs); color: var(--muted); }
+.pc-case-time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
+.pc-verdict { font-weight: 600; }
+.pc-v-correct { color: var(--success); }
+.pc-v-wrong-answer, .pc-v-run-error, .pc-v-compiler-error, .pc-v-output-limit { color: var(--danger); }
+.pc-v-timelimit { color: var(--warning); }
+.pc-v-aborted { color: var(--muted); }
+.pc-case-io { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1); margin-top: var(--s0); }
+.pc-io-h { font-size: var(--fs-xs); color: var(--muted); }
+.pc-io-text { margin: 0; max-height: 14rem; overflow: auto; white-space: pre; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s0); font-size: var(--fs-xs); }
+.pc-diff { margin: var(--s0) 0 0; color: var(--danger); }
+.pc-case-stderr { margin-top: var(--s0); font-size: var(--fs-xs); }
+
+.pc-custom > summary { cursor: pointer; }
+.pc-custom { display: grid; gap: var(--s1); }
+.pc-custom-input { width: 100%; }
+.pc-custom-io { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); }
+
+/* A phone shows only 「請用電腦作答」 (the same breakpoint as quiz.css). */
+.pc-phone { display: none; }
+@media (max-width: 760px) {
+  .pc-split { grid-template-columns: 1fr; }
+  .pc-phone { display: block; }
+  .pc-work { display: none; }
+}
+/* A Take with a 程式題 uses a wider page, so that the editor has room. */
+.qz-wide:has(.pc-split) { max-width: 1400px; }
