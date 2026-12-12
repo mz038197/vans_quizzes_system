@@ -1,0 +1,68 @@
+{# A 程式題 on the result page and the Teacher view (VC-188, ADR 0017). view is program_code.result_view(). #}
+{% import "_ui.html" as ui %}
+
+{# Code as a server-made <pre>: one span for each line; CSS adds the line numbers. No syntax colours. #}
+{% macro code(text) -%}
+<pre class="pc-code mono">{% for line in text.split('\n') %}{% if not loop.last or line %}<span class="pc-line">{{ line }}</span>{% endif %}{% endfor %}</pre>
+{%- endmacro %}
+
+{% macro answer(view, teacher_view) %}
+<div class="pc-result">
+    <p class="pc-result-lang muted small">語言：{{ view.language }}</p>
+    {% if not view.judged %}
+    <p class="pc-problem">這一題沒有送出評分，0 分。</p>
+    {% if view.draft_source %}
+    <h4>交卷時編輯器中的程式碼</h4>
+    {{ code(view.draft_source) }}
+    {% else %}
+    <p class="muted">沒有寫程式</p>
+    {% endif %}
+    {% else %}
+    <h4>評分時的程式碼</h4>
+    {{ code(view.source) }}
+    {% if view.draft_source is not none %}
+    <details class="pc-result-draft">
+        <summary>交卷時編輯器中的程式碼（和評分時不同，不計分）</summary>
+        {{ code(view.draft_source) }}
+    </details>
+    {% endif %}
+    {% if view.compile_error is not none %}
+    <p class="pc-problem">編譯錯誤</p>
+    <details class="pc-case-stderr">
+        <summary>編譯器訊息</summary>
+        <pre class="mono pc-stderr">{{ view.compile_error }}</pre>
+    </details>
+    {% else %}
+    <div class="pc-cases">
+        {% for row in view.rows %}{{ case_row(row) }}{% endfor %}
+    </div>
+    <p class="muted small">結果頁不保存程式的輸出。</p>
+    {% endif %}
+    {% if teacher_view and view.added %}
+    {{ ui.note('交卷後新增了 ' ~ view.added ~ ' 筆測資，這份答卷沒有評這些測資。', 'warn') }}
+    {% endif %}
+    {% endif %}
+    {% if teacher_view %}
+    <details class="pc-result-reference">
+        <summary>參考解答</summary>
+        {{ code(view.reference_solution) }}
+    </details>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{# One Test Case row: the same classes as the take page (static/js/program_code_take.js, caseRow). #}
+{% macro case_row(row) %}
+{% set head %}<span class="pc-case-h"><span class="pc-case-no">#{{ row.number }}</span><span class="pc-case-kind">{% if row.deleted %}—{% elif row.hidden %}隱藏{% else %}公開{% endif %}</span><span class="pc-verdict pc-v-{{ row.verdict }}">{{ row.label }}{% if row.verdict == 'timelimit' and row.time != '—' %}（{{ row.time }}）{% endif %}</span><span class="pc-case-time">{% if row.verdict != 'timelimit' %}{{ row.time }}{% endif %}</span></span>{% if row.deleted %} <span class="pc-tag-deleted">此測資已刪除</span>{% endif %}{% endset %}
+{% if row.input is not none %}
+<details class="pc-case">
+    <summary>{{ head }}</summary>
+    <div class="pc-case-io">
+        <div class="pc-io"><div class="pc-io-h">輸入</div><pre class="mono pc-io-text">{{ row.input }}</pre></div>
+        <div class="pc-io"><div class="pc-io-h">預期輸出</div><pre class="mono pc-io-text">{{ row.output }}</pre></div>
+    </div>
+</details>
+{% else %}
+<div class="pc-case">{{ head }}</div>
+{% endif %}
+{% endmacro %}

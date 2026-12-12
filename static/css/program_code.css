@@ -82,3 +82,18 @@
 .qz-pad .pc-judging { animation: pc-pad-pulse 1.2s ease-in-out infinite; }
 @keyframes pc-pad-pulse { 50% { background: color-mix(in srgb, var(--primary) 20%, var(--surface)); } }
 @media (prefers-reduced-motion: reduce) { .qz-pad .pc-judging { animation: none; } }
+
+/* Result page and Teacher view (VC-188): server-made code with CSS line numbers, no syntax colours. */
+.pc-result { display: grid; gap: var(--s1); }
+.pc-result h4 { margin: 0; font-size: var(--fs-sm); }
+.pc-result-lang { margin: 0; }
+.pc-code { margin: 0; counter-reset: pc-line; overflow-x: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s0) var(--s1); font-size: var(--fs-xs); white-space: pre; }
+.pc-line { display: block; min-height: 1.4em; }
+.pc-line::before { counter-increment: pc-line; content: counter(pc-line); display: inline-block; width: 3em; margin-right: var(--s1); text-align: right; color: var(--muted); user-select: none; }
+.pc-result-draft > summary, .pc-result-reference > summary { cursor: pointer; }
+.pc-v-none { color: var(--muted); }
+.pc-tag-deleted { font-size: var(--fs-xs); color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0 var(--s0); }
+.pc-result .pc-case-io { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media print {
+  .pc-code { overflow: visible; white-space: pre-wrap; break-inside: auto; }
+}
