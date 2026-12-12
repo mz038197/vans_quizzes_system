@@ -64,13 +64,13 @@ export function removeEntries(storage, takeKey, questionIds) {
 //   'judging'   a Judging runs now (評分中)
 //   'modified'  the code changed after the last Judging (已修改); the last Judging still counts
 //   'judged'    the code is the code of the last Judging (已作答)
-//   'unjudged'  code with no Judging (未評分): the student wrote something (not blank, not the starter)
-//   'empty'     no Judging and no code of the student (未作答)
+//   'unjudged'  code with no Judging (未評分): the code is not blank. The unchanged starter code counts as code.
+//   'empty'     no Judging and blank code (未作答)
 // Only 'judged' and 'modified' (and 'judging' with an earlier Judging) have a score.
-export function questionState({ starter, source, judged, judging }) {
+export function questionState({ source, judged, judging }) {
   if (judging) return 'judging';
   if (judged) return source === judged.source ? 'judged' : 'modified';
-  if (source.trim() === '' || source === (starter || '')) return 'empty';
+  if (source.trim() === '') return 'empty';
   return 'unjudged';
 }
 

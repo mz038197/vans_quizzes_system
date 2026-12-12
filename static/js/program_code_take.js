@@ -197,11 +197,6 @@
         });
     }
 
-    function starterOf(questionId) {
-        const root = roots().find((r) => r.dataset.questionId === String(questionId));
-        return root ? JSON.parse(root.dataset.programCode).starter || '' : '';
-    }
-
     // The state of a question that has a widget, or else of its stored entry.
     function state(questionId) {
         const id = String(questionId);
@@ -209,7 +204,7 @@
         if (widget) return widget.state();
         const entry = stored.get(id);
         if (!entry || !stateLib) return 'empty';
-        return stateLib.questionState({ starter: starterOf(id), source: entry.draft_source, judged: entry.judged, judging: false });
+        return stateLib.questionState({ source: entry.draft_source, judged: entry.judged, judging: false });
     }
 
     function handInCheck(questions) {
@@ -322,7 +317,7 @@
         // -- localStorage and the question pad --
         function currentState() {
             return stateLib
-                ? stateLib.questionState({ starter: data.starter || '', source: currentSource(), judged: lastJudging && lastJudging.judged, judging })
+                ? stateLib.questionState({ source: currentSource(), judged: lastJudging && lastJudging.judged, judging })
                 : (lastJudging ? 'judged' : 'empty');
         }
 

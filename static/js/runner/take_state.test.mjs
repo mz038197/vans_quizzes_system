@@ -73,11 +73,16 @@ const judged = (source) => ({ source, compile: { ok: true }, cases: [] });
 
 test('questionState: a Judging counts as answered; code with no Judging is unjudged', () => {
   const starter = 'n = int(input())\n';
-  assert.equal(questionState({ starter, source: starter, judged: null, judging: false }), 'empty');
   assert.equal(questionState({ starter: '', source: '  \n', judged: null, judging: false }), 'empty');
+  assert.equal(questionState({ starter, source: '  \n', judged: null, judging: false }), 'empty');
   assert.equal(questionState({ starter, source: starter + 'print(n)', judged: null, judging: false }), 'unjudged');
   assert.equal(questionState({ starter, source: 'print(1)', judged: judged('print(1)'), judging: false }), 'judged');
   assert.equal(questionState({ starter, source: starter, judged: judged(starter), judging: false }), 'judged');
+});
+
+test('questionState: the unchanged starter code is code, so it is unjudged (未評分), not empty', () => {
+  const starter = 'n = int(input())\n';
+  assert.equal(questionState({ starter, source: starter, judged: null, judging: false }), 'unjudged');
 });
 
 test('questionState: code changed after the last Judging is modified; a running Judging is judging', () => {
