@@ -24,6 +24,10 @@ _Avoid_: Code block, tile
 A place in a program that the student fills: a whole row, or a part of a line. In a Parsons question (程式碼排序題) a Slot takes one Fragment. In a 下拉選單填空題 a Slot has its own options, and the student picks one of them.
 _Avoid_: Blank (that is the fill-in question), drop zone
 
+**Test Case** (測資):
+One input and its expected output for a 程式題 (`program_code`). A Test Case is public or hidden: the student sees the input and the expected output of a public one and can run it, and sees only pass or fail for a hidden one.
+_Avoid_: Test data, testcase, 範例 (as the concept name)
+
 **Take**:
 One in-progress answering of a Quiz Bank in one Class Session, from the moment the student can answer on screen until hand-in. The Time Limit countdown starts at the beginning of a Take; continuity across refresh is kept in the student's browser only (clearing site data may start a fresh countdown). Each Take has a Take Order fixed when the Take begins.
 _Avoid_: Attempt, session (for the answering period), exam sitting
