@@ -7,6 +7,8 @@ draft_source }. The server decides each Verdict from the digests, scores the que
 
 import json
 
+import pytest
+
 import app as app_module
 import program_code
 from conftest import make_bank, make_class_session
@@ -218,6 +220,19 @@ def test_another_language_is_refused(client):
 
     assert response.status_code == 400
     assert '語言' in response.get_json()['error']
+    assert _last_submission() is None
+
+
+@pytest.mark.parametrize('time_ms', [float('nan'), float('inf'), float('-inf')])
+def test_a_time_that_is_not_a_finite_number_is_refused(client, time_ms):
+    take = _take()
+    cases = _right_cases(take['stored'])
+    cases[0] = dict(cases[0], time_ms=time_ms)
+
+    response = _post(client, take, {'language': 'python', 'judged': _judged(cases)})
+
+    assert response.status_code == 400
+    assert '格式不正確' in response.get_json()['error']
     assert _last_submission() is None
 
 

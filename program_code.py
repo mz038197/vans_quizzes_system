@@ -4,6 +4,7 @@ The rules follow ADR 0016 and ADR 0017. static/js/runner/digest.mjs has the same
 rules in JS; static/js/runner/digest_vectors.json keeps the two equal.
 """
 import hashlib
+import math
 import re
 import secrets
 
@@ -275,6 +276,9 @@ def _stored_case(test, case):
         elif outcome in RUN_FAILURES:
             verdict = outcome
     time_ms = case.get('time_ms') if case is not None and verdict is not None else None
+    if isinstance(time_ms, float) and not math.isfinite(time_ms):
+        # JSON NaN or Infinity: round() cannot take it.
+        raise HandInError('程式題的評分結果格式不正確')
     if isinstance(time_ms, bool) or not isinstance(time_ms, (int, float)) or time_ms < 0:
         time_ms = None
     elif isinstance(time_ms, float):
