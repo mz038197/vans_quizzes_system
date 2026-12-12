@@ -1,4 +1,4 @@
-from flask import Flask, abort, make_response, render_template, request, jsonify, redirect, url_for, session, send_from_directory
+from flask import Flask, Request, abort, make_response, render_template, request, jsonify, redirect, url_for, session, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
 import base64
@@ -30,6 +30,7 @@ from page_nav import register_page_nav
 import folder_cover
 import dropdown_fill
 import parsons
+import program_code
 import teacher_stats
 import class_session_rules
 import grade_stats
@@ -54,7 +55,22 @@ logger = logging.getLogger(__name__)
 # No default: a missing FLASK_ENV must not quietly become development (teacher_auth.check_environment).
 ENVIRONMENT = check_environment(os.environ.get('FLASK_ENV'))
 
+# Only the create and update APIs of a question take a 程式題 with large Test Cases (up to 16 MiB). The
+# handlers refuse any other question type over MAX_CONTENT_LENGTH (4 MiB), as every other path does.
+PROGRAM_CODE_ENDPOINTS = frozenset({'manage_questions', 'manage_question'})
+PROGRAM_CODE_MAX_BYTES = 16 * 1024 * 1024
+
+
+class QuizRequest(Request):
+    @property
+    def max_content_length(self):
+        if self.endpoint in PROGRAM_CODE_ENDPOINTS and self.method in ('POST', 'PUT'):
+            return PROGRAM_CODE_MAX_BYTES
+        return super().max_content_length
+
+
 app = Flask(__name__)
+app.request_class = QuizRequest
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', DEFAULT_SECRET_KEY)
 app.jinja_env.filters['utc8'] = format_wall_clock_utc8
 
@@ -110,6 +126,7 @@ QUESTION_TYPE_NAMES = {
     'dropdown': '下拉選單',
     'dropdown_fillblank': '下拉選單填空題',
     'parsons': '程式碼排序題',
+    'program_code': '程式題',
 }
 app.jinja_env.globals['question_type_names'] = QUESTION_TYPE_NAMES
 app.jinja_env.globals['parsons'] = parsons  # Parsons rows for the templates
@@ -268,8 +285,16 @@ def json_not_found(error):
 def json_too_large(error):
     """An upload over MAX_CONTENT_LENGTH: API callers get JSON with a message they can show."""
     if request.path.startswith('/api/'):
-        return jsonify({'error': '檔案太大，最多 4 MB'}), 413
+        too_big_for_program_code = (request.endpoint in PROGRAM_CODE_ENDPOINTS
+                                    and (request.content_length or 0) > PROGRAM_CODE_MAX_BYTES)
+        return jsonify({'error': '檔案太大，最多 16 MB' if too_big_for_program_code else '檔案太大，最多 4 MB'}), 413
     return error
+
+
+def refuse_large_unless_program_code(question_type):
+    """Over MAX_CONTENT_LENGTH is for a 程式題 only (QuizRequest let it in)."""
+    if question_type != 'program_code' and len(request.get_data(cache=True)) > app.config['MAX_CONTENT_LENGTH']:
+        raise RequestEntityTooLarge()
 
 LATE_HAND_IN_ERROR = '課堂已結束，這份作答沒有被收下'
 
@@ -629,8 +654,8 @@ def normalize_question_data(raw_data):
     return data
 
 
-def validate_question_data_payload(raw_data, question_type=None):
-    """Return (normalized_data, error_message)."""
+def validate_question_data_payload(raw_data, question_type=None, stored_data=None):
+    """Return (normalized_data, error_message). stored_data is the saved question_data on an update."""
     payload = dict(raw_data or {})
     had_image = 'image' in payload
     normalized = normalize_question_data(payload)
@@ -639,6 +664,11 @@ def validate_question_data_payload(raw_data, question_type=None):
     if question_type == 'dropdown_fillblank':
         fill_error = dropdown_fill.data_error(normalized)
         return (None, fill_error) if fill_error else (normalized, None)
+    if question_type == 'program_code':
+        code_error = program_code.data_error(normalized) or program_code.update_error(normalized, stored_data)
+        if code_error:
+            return None, code_error
+        return program_code.prepare_for_save(normalized, stored_data or {}), None
     parsons_error = parsons.data_error(normalized)
     if parsons_error:
         return None, parsons_error
@@ -1384,6 +1414,7 @@ def manage_questions(quiz_bank_id):
     
     elif request.method == 'POST':
         data = request.get_json() or {}
+        refuse_large_unless_program_code(data.get('question_type'))
         points, points_error = parse_points(data.get('points', 1))
         if points_error:
             return jsonify({'error': points_error}), 400
@@ -1420,6 +1451,8 @@ def manage_question(question_id):
     
     if request.method == 'PUT':
         data = request.get_json() or {}
+        stored_type = question.question_type
+        refuse_large_unless_program_code(data.get('question_type', stored_type))
         if 'points' in data:
             points, points_error = parse_points(data.get('points'))
             if points_error:
@@ -1430,7 +1463,8 @@ def manage_question(question_id):
         question.question_type = data.get('question_type', question.question_type)
         if 'question_data' in data:
             question_payload, payload_error = validate_question_data_payload(
-                data.get('question_data', {}), data.get('question_type', question.question_type))
+                data.get('question_data', {}), data.get('question_type', question.question_type),
+                question.stored_data() if stored_type == 'program_code' else None)
             if payload_error:
                 return jsonify({'error': payload_error}), 400
             question.question_data = json.dumps(question_payload)

@@ -5,6 +5,7 @@ rules in JS; static/js/runner/digest_vectors.json keeps the two equal.
 """
 import hashlib
 import re
+import secrets
 
 # Only the 6 ASCII white-space characters split tokens. U+3000 and other
 # Unicode spaces are part of a token.
@@ -22,3 +23,93 @@ def normalize(text):
 def digest(salt, text):
     """Return SHA-256(salt + "\\n" + normalize(text)) as lower-case hex."""
     return hashlib.sha256((salt + '\n' + normalize(text)).encode('utf-8')).hexdigest()
+
+
+# ---- question_data (only this module reads the stored shape of a 程式題) ----
+#
+#     {"language": "python" | "c", "starter": "...", "reference_solution": "...", "time_limit_ms": 5000,
+#      "salt": "<hex>", "tests": [{"id": "<hex>", "input": "...", "output": "...", "hidden": false,
+#                                   "digest": "<hex>"}],
+#      "explanation": "...", "image": {...}}
+
+LANGUAGES = {'python': 'Python', 'c': 'C'}
+DEFAULT_TIME_LIMIT_MS = 5000
+MIN_TIME_LIMIT_MS = 1000
+MAX_TIME_LIMIT_MS = 30000
+
+
+def data_error(data):
+    """A message (in Chinese) when the data is not a usable 程式題, else None."""
+    if not isinstance(data, dict) or data.get('language') not in LANGUAGES:
+        return '請選擇語言：C 或 Python'
+    solution = data.get('reference_solution')
+    if not isinstance(solution, str) or not solution.strip():
+        return '請填寫參考解答'
+    if not isinstance(data.get('starter', ''), str):
+        return '起始程式碼的格式不正確'
+    limit = data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not MIN_TIME_LIMIT_MS <= limit <= MAX_TIME_LIMIT_MS:
+        return f'Case Time Limit 要是 {MIN_TIME_LIMIT_MS:,} 到 {MAX_TIME_LIMIT_MS:,} 的整數（ms）'
+    tests = data.get('tests')
+    if not isinstance(tests, list) or not tests:
+        return '請加入至少一筆測資'
+    for number, test in enumerate(tests, 1):
+        if not isinstance(test, dict) or not isinstance(test.get('input'), str) \
+                or not isinstance(test.get('output'), str) or not isinstance(test.get('hidden', False), bool):
+            return f'第 {number} 筆測資的格式不正確'
+    if all(test.get('hidden', False) for test in tests):
+        return '至少要有一筆公開測資'
+    return None
+
+
+LANGUAGE_FIXED = '程式題存檔後不能改語言。請複製這一題，再選另一種語言'
+
+
+def update_error(new_data, stored_data):
+    """A message when new_data cannot replace the saved 程式題 stored_data, else None. The language stays."""
+    stored_language = stored_data.get('language') if isinstance(stored_data, dict) else None
+    if stored_language in LANGUAGES and new_data.get('language') != stored_language:
+        return LANGUAGE_FIXED
+    return None
+
+
+def prepare_for_save(new_data, stored_data):
+    """The data to store for checked new_data (see data_error).
+
+    The server makes the salt, the test ids and the digests; it never uses the values that the browser sends.
+    The salt of stored_data stays. A test keeps its id when the id is in stored_data (once); another test gets
+    a new id. Each test gets digest(salt, output), for public and hidden tests the same.
+    """
+    stored_data = stored_data if isinstance(stored_data, dict) else {}
+    salt = stored_data.get('salt') if isinstance(stored_data.get('salt'), str) and stored_data.get('salt') else None
+    salt = salt or secrets.token_hex(16)
+    free_ids = {test.get('id') for test in stored_data.get('tests') or [] if isinstance(test, dict)}
+    free_ids.discard(None)
+    tests = []
+    for test in new_data['tests']:
+        test_id = test.get('id')
+        if test_id in free_ids:
+            free_ids.discard(test_id)
+        else:
+            test_id = _new_test_id({t['id'] for t in tests} | free_ids)
+        tests.append({'id': test_id, 'input': test['input'], 'output': test['output'],
+                      'hidden': bool(test.get('hidden', False)), 'digest': digest(salt, test['output'])})
+    data = {
+        'language': new_data['language'],
+        'starter': new_data.get('starter') or '',
+        'reference_solution': new_data['reference_solution'],
+        'time_limit_ms': new_data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS),
+        'salt': salt,
+        'tests': tests,
+    }
+    for key in ('explanation', 'image'):
+        if key in new_data:
+            data[key] = new_data[key]
+    return data
+
+
+def _new_test_id(taken):
+    while True:
+        test_id = secrets.token_hex(6)
+        if test_id not in taken:
+            return test_id
