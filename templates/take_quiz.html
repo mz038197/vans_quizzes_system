@@ -56,6 +56,11 @@
                 <li><i class="lg-flag" aria-hidden="true"></i>稍後再看</li>
                 <li><i class="lg-now" aria-hidden="true"></i>目前這題</li>
                 <li><i aria-hidden="true"></i>未作答</li>
+                {% if questions|selectattr('question_type', 'equalto', 'program_code')|list %}
+                <li><i class="pc-unjudged" aria-hidden="true"></i>未評分</li>
+                <li><i class="pc-modified" aria-hidden="true"></i>已修改</li>
+                <li><i class="pc-judging" aria-hidden="true"></i>評分中</li>
+                {% endif %}
             </ul>
             <button type="button" class="btn btn-primary btn-block qz-submit" onclick="submitQuiz()">交卷</button>
         </div>
@@ -190,6 +195,8 @@
         data-codemirror-url="{{ program_code.codemirror_url() }}"
         data-case-rows-url="{{ url_for('static', filename='js/runner/case_rows.mjs') }}"
         data-judging-url="{{ url_for('static', filename='js/runner/judging.mjs') }}"
+        data-take-state-url="{{ url_for('static', filename='js/runner/take_state.mjs') }}"
+        data-take-key="{{ take_key }}"
         data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
         data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"
         data-unkernel-url="{{ program_code.unkernel_module_url() }}"
@@ -319,7 +326,16 @@ function currentAnswer(questionId) {
     return studentAnswers[String(questionId)];
 }
 
+function isProgramQuestion(questionId) {
+    return Boolean(window.ProgramCodeTake && document.querySelector('[data-program-code][data-question-id="' + questionId + '"]'));
+}
+
+// A 程式題 counts as answered only when it has a Judging (VC-187).
 function isQuestionAnswered(questionId) {
+    if (isProgramQuestion(questionId)) {
+        const answer = ProgramCodeTake.answer(questionId);
+        return Boolean(answer && answer.judged);
+    }
     const answer = currentAnswer(questionId);
     if (answer === undefined || answer === null || answer === '') {
         return false;
@@ -347,6 +363,12 @@ function updateReviewFlagButtons() {
 }
 
 // ---- Question pad: 已作答 (done), 稍後再看 (flag), 目前這題 (now), 未作答 (no class) ----
+// A 程式題 also has 未評分 (pc-unjudged), 已修改 (pc-modified) and 評分中 (pc-judging).
+const PROGRAM_PAD = {
+    unjudged: { cls: 'pc-unjudged', text: '未評分' },
+    modified: { cls: 'pc-modified', text: '已修改' },
+    judging: { cls: 'pc-judging', text: '評分中' },
+};
 
 function renderQuestionPad() {
     const pad = document.getElementById('question-pad');
@@ -366,8 +388,11 @@ function renderQuestionPad() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = String(i + 1);
-        btn.className = [answered && 'done', flagged && 'flag', isCurrent && 'now'].filter(Boolean).join(' ');
-        btn.setAttribute('aria-label', '第 ' + (i + 1) + ' 題，' + (answered ? '已作答' : '未作答') + (flagged ? '，稍後再看' : ''));
+        const program = isProgramQuestion(qid) ? PROGRAM_PAD[ProgramCodeTake.state(qid)] : null;
+        btn.className = [answered && !program && 'done', program && program.cls, flagged && 'flag', isCurrent && 'now'].filter(Boolean).join(' ');
+        const stateText = program ? program.text : (answered ? '已作答' : '未作答');
+        btn.setAttribute('aria-label', '第 ' + (i + 1) + ' 題，' + stateText + (flagged ? '，稍後再看' : ''));
+        if (program) btn.title = program.text;
         if (isCurrent) {
             btn.setAttribute('aria-current', 'step');
         }
@@ -689,6 +714,20 @@ function initializeDropdownFill(questionElement) {
 
 // ---- 程式題 (ProgramCodeTake): the editor, 「執行」 and 「自訂輸入」 ----
 // The first show of a 程式題 loads its editor and starts the runtime of its language (prepare()).
+if (window.ProgramCodeTake) {
+    ProgramCodeTake.onChange(function() { renderQuestionPad(); });
+}
+
+// The hand-in confirm box of the 程式題: { block, notes } (VC-187).
+function programHandInCheck() {
+    const questions = [];
+    for (let i = 0; i < totalQuestions; i++) {
+        const qid = questionIdAtIndex(i);
+        if (isProgramQuestion(qid)) questions.push({ number: i + 1, id: qid });
+    }
+    return questions.length ? ProgramCodeTake.handInCheck(questions) : { block: null, notes: [] };
+}
+
 function initializeProgramCode(questionElement) {
     const root = questionElement.querySelector('[data-program-code]');
     if (!root || !window.ProgramCodeTake) return;
@@ -724,10 +763,24 @@ async function submitQuiz(options) {
     if (quizSubmitted) {
         return;
     }
+    // The stored 程式題 entries (localStorage) are read when the page opens; this takes a few ms.
+    if (window.ProgramCodeTake) {
+        await ProgramCodeTake.ready();
+        if (quizSubmitted) {
+            return;
+        }
+    }
+    // A Time-up Hand-in does not ask: it hands in at once with the last finished Judging of each 程式題.
     if (!skipConfirm) {
+        const program = programHandInCheck();
+        if (program.block) {
+            await UI.tell(program.block, { title: '交卷' });
+            return;
+        }
         const unanswered = Array.from({ length: totalQuestions }, (_, i) => questionIdAtIndex(i))
             .filter(qid => !isQuestionAnswered(qid)).length;
-        const message = (unanswered ? `還有 ${unanswered} 題沒有作答。` : '') + '確定要交卷嗎？交卷後不能修改。';
+        const message = (unanswered ? `還有 ${unanswered} 題沒有作答。` : '')
+            + (program.notes.length ? '\n' + program.notes.join('\n') + '\n' : '') + '確定要交卷嗎？交卷後不能修改。';
         const ok = await UI.ask(message, { title: '交卷', okText: '交卷' });
         // The Time-up Hand-in may have run while the question was open.
         if (!ok || quizSubmitted) {
@@ -761,6 +814,7 @@ async function submitQuiz(options) {
         if (response.ok) {
             clearTakeStart();
             clearReviewFlags();
+            if (window.ProgramCodeTake) ProgramCodeTake.clearStored();
             if (window.StudentHub) StudentHub.markDone(studentCode, quizBankId, result.percentage, result.result_url);
             if (timeUpReason === SESSION_ENDED) {
                 await UI.tell('課堂已結束，已自動交卷。按「查看成績單」看結果和正確答案。', { title: '課堂已結束', okText: '查看成績單' });

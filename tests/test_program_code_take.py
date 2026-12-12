@@ -278,3 +278,13 @@ def test_practice_start_page_without_a_c_question_has_no_warning(client):
 
     assert 'data-no-jspi-warning' not in page
     assert NO_JSPI_WARNING not in page
+
+
+def test_take_page_gives_the_program_script_the_take_key_and_the_take_state_module(client):
+    # VC-187: the localStorage key program_<takeKey>_<question id> needs the take key of this Take.
+    code, bank_id, _question_id, _stored = _fixed_take()
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    assert f'data-take-key="{code}-{bank_id}"' in page
+    assert 'data-take-state-url="/static/js/runner/take_state.mjs"' in page

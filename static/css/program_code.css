@@ -71,6 +71,18 @@
 /* A Take with a 程式題 uses a wider page, so that the editor has room. */
 .qz-wide:has(.pc-split) { max-width: 1400px; }
 
+/* The question pad and its legend (VC-187): a 程式題 counts as 已作答 only with a Judging.
+   未評分 = code with no Judging; 已修改 = code changed after the last Judging; 評分中 = a Judging runs. */
+.qz-pad .pc-unjudged, .qz-legend .pc-unjudged { border: 2px dashed var(--primary); color: var(--primary); }
+.qz-pad .pc-modified, .qz-legend .pc-modified {
+  background: color-mix(in srgb, var(--primary) 30%, var(--surface));
+  border: 2px dashed var(--primary);
+}
+.qz-pad .pc-judging, .qz-legend .pc-judging { border: 2px solid var(--primary); color: var(--primary); }
+.qz-pad .pc-judging { animation: pc-pad-pulse 1.2s ease-in-out infinite; }
+@keyframes pc-pad-pulse { 50% { background: color-mix(in srgb, var(--primary) 20%, var(--surface)); } }
+@media (prefers-reduced-motion: reduce) { .qz-pad .pc-judging { animation: none; } }
+
 /* Result page and Teacher view (VC-188): server-made code with CSS line numbers, no syntax colours. */
 .pc-result { display: grid; gap: var(--s1); }
 .pc-result h4 { margin: 0; font-size: var(--fs-sm); }
