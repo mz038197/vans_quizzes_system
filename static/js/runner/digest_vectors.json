@@ -1,0 +1,15 @@
+{
+  "_comment": "Shared test vectors for normalize() and digest() (ADR 0016, ADR 0017). Read by tests/test_program_code_digest.py and static/js/runner/digest.test.mjs. Each digest is SHA-256(salt + \"\\n\" + normalized), UTF-8, lower-case hex, computed with sha256sum.",
+  "vectors": [
+    {"name": "upper-case ASCII and a final newline", "text": "Hello World\n", "salt": "s1", "normalized": "hello world", "digest": "d7bd5b3ca53d4367f9813f1ba3200b6a43d6ba30e0e182cc0b7565486b936462"},
+    {"name": "full-width space U+3000 is not white space", "text": "a\u3000b", "salt": "s1", "normalized": "a\u3000b", "digest": "3397560658ad441439b7302875a7a170fe9b61b5394586ff8a0a5ae3669faf6e"},
+    {"name": "non-ASCII capital letter stays as it is", "text": "\u00c4BC", "salt": "s2", "normalized": "\u00c4bc", "digest": "082db3536d395382d15f318f2e8892ab2bdd9855897d43f4f2bbf0a42d17d8a5"},
+    {"name": "vertical tab and form feed are white space", "text": "a\u000bb\fc", "salt": "s2", "normalized": "a b c", "digest": "475c9d63e2f71db994412aad582d78898fb0f12c4cdeccbb9ace508a64345920"},
+    {"name": "CRLF line ends", "text": "line1\r\nline2\r\n", "salt": "s3", "normalized": "line1 line2", "digest": "76db284da7a2069d4842f1e0befbf9c054566a3e7e08c98441b531c552c2ba83"},
+    {"name": "empty output", "text": "", "salt": "s3", "normalized": "", "digest": "890a78cb53f9f10eb7de08fc334f241c4e26aaa4f4862c6e0d672788393f449e"},
+    {"name": "output with only white space", "text": "  \t\n \r\n\u000b\f", "salt": "s3", "normalized": "", "digest": "890a78cb53f9f10eb7de08fc334f241c4e26aaa4f4862c6e0d672788393f449e"},
+    {"name": "white space at line start and line end", "text": "  lead and\t\ttrail  \n", "salt": "9f86d0", "normalized": "lead and trail", "digest": "c80bad17e0bb55b136ef9c6218381aa74df90bbf02a28c49a5a79c11f8cbe2a8"},
+    {"name": "empty lines between tokens", "text": "a\n\n\n\nb\n\n", "salt": "9f86d0", "normalized": "a b", "digest": "7c3474d329a2ccab5a44e6e252e930b061ed87e468ef03e6177447c43c15e37d"},
+    {"name": "dotted capital I is not lower-cased (str.lower() would change it)", "text": "\u0130stanbul MIXED", "salt": "s4", "normalized": "\u0130stanbul mixed", "digest": "0521674e301021cab55caf870aa2450603475a343bb9b2c833c3e94cc5ed9887"}
+  ]
+}
