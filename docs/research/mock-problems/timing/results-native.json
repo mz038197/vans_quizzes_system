@@ -1,0 +1,474 @@
+{
+ "python": "3.13.0 (tags/v3.13.0:60403a5, Oct  7 2024, 09:38:07) [MSC v.1941 64 bit (AMD64)]",
+ "rows": [
+  {
+   "problem": "-",
+   "case": "-",
+   "runner": "cpython -c pass",
+   "median": 73.3,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "-",
+   "runner": "zig cc -O2 compile",
+   "median": 235.2,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "-",
+   "runner": "zig cc -O0 compile",
+   "median": 9781.2,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-1",
+   "runner": "cpython sol.py",
+   "median": 71.3,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-1",
+   "runner": "cpython sol_input.py",
+   "median": 84.8,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-1",
+   "runner": "native C -O2",
+   "median": 49.6,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-1",
+   "runner": "native C -O0",
+   "median": 69.0,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-2",
+   "runner": "cpython sol.py",
+   "median": 77.0,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-2",
+   "runner": "cpython sol_input.py",
+   "median": 66.6,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-2",
+   "runner": "native C -O2",
+   "median": 7.0,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-2",
+   "runner": "native C -O0",
+   "median": 8.7,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-3",
+   "runner": "cpython sol.py",
+   "median": 68.1,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-3",
+   "runner": "cpython sol_input.py",
+   "median": 64.8,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-3",
+   "runner": "native C -O2",
+   "median": 7.2,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-3",
+   "runner": "native C -O0",
+   "median": 8.4,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-1",
+   "runner": "cpython sol.py",
+   "median": 79.1,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-1",
+   "runner": "cpython sol_input.py",
+   "median": 69.4,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-1",
+   "runner": "native C -O2",
+   "median": 6.8,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-1",
+   "runner": "native C -O0",
+   "median": 7.3,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-2",
+   "runner": "cpython sol.py",
+   "median": 72.9,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-2",
+   "runner": "cpython sol_input.py",
+   "median": 63.9,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-2",
+   "runner": "native C -O2",
+   "median": 8.8,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-2",
+   "runner": "native C -O0",
+   "median": 7.1,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "-",
+   "runner": "zig cc -O2 compile",
+   "median": 217.4,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "-",
+   "runner": "zig cc -O0 compile",
+   "median": 391.3,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-1",
+   "runner": "cpython sol.py",
+   "median": 77.9,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-1",
+   "runner": "cpython sol_input.py",
+   "median": 66.8,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-1",
+   "runner": "native C -O2",
+   "median": 50.6,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-1",
+   "runner": "native C -O0",
+   "median": 47.5,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-2",
+   "runner": "cpython sol.py",
+   "median": 69.1,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-2",
+   "runner": "cpython sol_input.py",
+   "median": 68.6,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-2",
+   "runner": "native C -O2",
+   "median": 7.7,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-2",
+   "runner": "native C -O0",
+   "median": 7.0,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-3",
+   "runner": "cpython sol.py",
+   "median": 71.2,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-3",
+   "runner": "cpython sol_input.py",
+   "median": 69.8,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-3",
+   "runner": "native C -O2",
+   "median": 7.0,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-3",
+   "runner": "native C -O0",
+   "median": 7.9,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-1",
+   "runner": "cpython sol.py",
+   "median": 183.7,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-1",
+   "runner": "cpython sol_input.py",
+   "median": 358.2,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-1",
+   "runner": "native C -O2",
+   "median": 75.9,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-1",
+   "runner": "native C -O0",
+   "median": 86.5,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-2",
+   "runner": "cpython sol.py",
+   "median": 148.0,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-2",
+   "runner": "cpython sol_input.py",
+   "median": 300.0,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-2",
+   "runner": "native C -O2",
+   "median": 54.5,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-2",
+   "runner": "native C -O0",
+   "median": 64.0,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "-",
+   "runner": "zig cc -O2 compile",
+   "median": 228.8,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "-",
+   "runner": "zig cc -O0 compile",
+   "median": 460.0,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-1",
+   "runner": "cpython sol.py",
+   "median": 93.4,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-1",
+   "runner": "cpython sol_input.py",
+   "median": 74.5,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-1",
+   "runner": "native C -O2",
+   "median": 50.6,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-1",
+   "runner": "native C -O0",
+   "median": 65.2,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-2",
+   "runner": "cpython sol.py",
+   "median": 66.9,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-2",
+   "runner": "cpython sol_input.py",
+   "median": 75.4,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-2",
+   "runner": "native C -O2",
+   "median": 7.7,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-2",
+   "runner": "native C -O0",
+   "median": 9.3,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-3",
+   "runner": "cpython sol.py",
+   "median": 66.3,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-3",
+   "runner": "cpython sol_input.py",
+   "median": 70.6,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-3",
+   "runner": "native C -O2",
+   "median": 6.8,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-3",
+   "runner": "native C -O0",
+   "median": 7.5,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-1",
+   "runner": "cpython sol.py",
+   "median": 189.7,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-1",
+   "runner": "cpython sol_input.py",
+   "median": 349.6,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-1",
+   "runner": "native C -O2",
+   "median": 52.8,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-1",
+   "runner": "native C -O0",
+   "median": 59.4,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-2",
+   "runner": "cpython sol.py",
+   "median": 239.1,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-2",
+   "runner": "cpython sol_input.py",
+   "median": 358.8,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-2",
+   "runner": "native C -O2",
+   "median": 51.4,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-2",
+   "runner": "native C -O0",
+   "median": 59.6,
+   "ok": true
+  }
+ ]
+}

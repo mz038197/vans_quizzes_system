@@ -1,0 +1,513 @@
+{
+ "node": "v24.19.0",
+ "date": "2026-12-12T03:00:32.840Z",
+ "unkernel": {
+  "boot": 301.2,
+  "rows": [
+   {
+    "problem": "E",
+    "case": "-",
+    "runner": "unkernel tcc compile",
+    "median": 35.8,
+    "min": 26.5,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-1",
+    "runner": "unkernel tcc run",
+    "median": 1.8,
+    "min": 1.7,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-1",
+    "runner": "unkernel tcc -run",
+    "median": 14.6,
+    "min": 14.4,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-1",
+    "runner": "unkernel python3 sol.py",
+    "median": 258.8,
+    "min": 227.2,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-1",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 218.3,
+    "min": 203.6,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-2",
+    "runner": "unkernel tcc run",
+    "median": 2.6,
+    "min": 1.8,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-2",
+    "runner": "unkernel tcc -run",
+    "median": 16.7,
+    "min": 15.8,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-2",
+    "runner": "unkernel python3 sol.py",
+    "median": 192.2,
+    "min": 187.1,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-2",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 193.5,
+    "min": 179.1,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-3",
+    "runner": "unkernel tcc run",
+    "median": 2.5,
+    "min": 1.6,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-3",
+    "runner": "unkernel tcc -run",
+    "median": 16.3,
+    "min": 13.5,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-3",
+    "runner": "unkernel python3 sol.py",
+    "median": 200.7,
+    "min": 188.9,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "small-3",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 191.5,
+    "min": 186.2,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-1",
+    "runner": "unkernel tcc run",
+    "median": 5.1,
+    "min": 4.7,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-1",
+    "runner": "unkernel tcc -run",
+    "median": 18.7,
+    "min": 14.9,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-1",
+    "runner": "unkernel python3 sol.py",
+    "median": 201,
+    "min": 190.6,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-1",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 242.7,
+    "min": 233.5,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-2",
+    "runner": "unkernel tcc run",
+    "median": 4.1,
+    "min": 3.3,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-2",
+    "runner": "unkernel tcc -run",
+    "median": 17.5,
+    "min": 16.1,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-2",
+    "runner": "unkernel python3 sol.py",
+    "median": 206.2,
+    "min": 184.9,
+    "ok": true
+   },
+   {
+    "problem": "E",
+    "case": "large-2",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 224.9,
+    "min": 220.7,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "-",
+    "runner": "unkernel tcc compile",
+    "median": 25.2,
+    "min": 24.1,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-1",
+    "runner": "unkernel tcc run",
+    "median": 1.6,
+    "min": 1.4,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-1",
+    "runner": "unkernel tcc -run",
+    "median": 20.2,
+    "min": 19.5,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-1",
+    "runner": "unkernel python3 sol.py",
+    "median": 185.3,
+    "min": 177.5,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-1",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 183.4,
+    "min": 173.1,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-2",
+    "runner": "unkernel tcc run",
+    "median": 1.8,
+    "min": 1.6,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-2",
+    "runner": "unkernel tcc -run",
+    "median": 21.8,
+    "min": 21.5,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-2",
+    "runner": "unkernel python3 sol.py",
+    "median": 193.7,
+    "min": 171.9,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-2",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 190.7,
+    "min": 175.7,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-3",
+    "runner": "unkernel tcc run",
+    "median": 2,
+    "min": 1.8,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-3",
+    "runner": "unkernel tcc -run",
+    "median": 22.9,
+    "min": 21.7,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-3",
+    "runner": "unkernel python3 sol.py",
+    "median": 184.7,
+    "min": 183.3,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "small-3",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 184,
+    "min": 176.4,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-1",
+    "runner": "unkernel tcc run",
+    "median": 807.2,
+    "min": 782.2,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-1",
+    "runner": "unkernel tcc -run",
+    "median": 820.9,
+    "min": 790.4,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-1",
+    "runner": "unkernel python3 sol.py",
+    "median": 1822,
+    "min": 1721.4,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-1",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 6605.6,
+    "min": 6395.1,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-2",
+    "runner": "unkernel tcc run",
+    "median": 841.1,
+    "min": 777.9,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-2",
+    "runner": "unkernel tcc -run",
+    "median": 976.3,
+    "min": 962.5,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-2",
+    "runner": "unkernel python3 sol.py",
+    "median": 2017.6,
+    "min": 1999.7,
+    "ok": true
+   },
+   {
+    "problem": "N",
+    "case": "large-2",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 6996.3,
+    "min": 6080.7,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "-",
+    "runner": "unkernel tcc compile",
+    "median": 34.6,
+    "min": 33,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-1",
+    "runner": "unkernel tcc run",
+    "median": 3.5,
+    "min": 2.7,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-1",
+    "runner": "unkernel tcc -run",
+    "median": 31.7,
+    "min": 29.8,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-1",
+    "runner": "unkernel python3 sol.py",
+    "median": 245.4,
+    "min": 230.1,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-1",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 236.8,
+    "min": 233.7,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-2",
+    "runner": "unkernel tcc run",
+    "median": 1.4,
+    "min": 1.4,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-2",
+    "runner": "unkernel tcc -run",
+    "median": 24.9,
+    "min": 24.3,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-2",
+    "runner": "unkernel python3 sol.py",
+    "median": 249.2,
+    "min": 239.5,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-2",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 238.2,
+    "min": 211.6,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-3",
+    "runner": "unkernel tcc run",
+    "median": 1.5,
+    "min": 1.5,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-3",
+    "runner": "unkernel tcc -run",
+    "median": 22.9,
+    "min": 21.6,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-3",
+    "runner": "unkernel python3 sol.py",
+    "median": 228.2,
+    "min": 227.7,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "small-3",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 244.3,
+    "min": 226.7,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-1",
+    "runner": "unkernel tcc run",
+    "median": 342.6,
+    "min": 336.9,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-1",
+    "runner": "unkernel tcc -run",
+    "median": 383.5,
+    "min": 365.5,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-1",
+    "runner": "unkernel python3 sol.py",
+    "median": 2881.4,
+    "min": 2642.9,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-1",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 9388.5,
+    "min": 9003.5,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-2",
+    "runner": "unkernel tcc run",
+    "median": 360.7,
+    "min": 357.1,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-2",
+    "runner": "unkernel tcc -run",
+    "median": 376.3,
+    "min": 348,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-2",
+    "runner": "unkernel python3 sol.py",
+    "median": 2758.2,
+    "min": 2669.3,
+    "ok": true
+   },
+   {
+    "problem": "S",
+    "case": "large-2",
+    "runner": "unkernel python3 sol_input.py",
+    "median": 9604.4,
+    "min": 8911.2,
+    "ok": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>VC-161 bench</title>
+<body style="font:13px monospace">
+<p><button id="uk">unkernel inline</button> <button id="ukw">unkernel worker</button> <button id="py">Pyodide worker</button></p>
+<pre id="out"></pre>
+<script type="module">
+import { createKernel } from "/uk/web.mjs";
+import { loadProblems, benchUnkernel } from "/bench-core.mjs";
+const out = document.getElementById("out");
+const log = (o) => { out.textContent += JSON.stringify(o) + "\n"; };
+window.__status = "idle"; window.__last = null;
+const save = async (name, res) => { const body = JSON.stringify({ ua: navigator.userAgent, date: new Date().toISOString(), ...res }, null, 1);
+  await fetch("/save?name=" + name, { method: "POST", body }); window.__last = res; window.__status = "done " + name; log("saved " + name); };
+async function uk(worker) {
+  window.__status = "running"; const t0 = performance.now();
+  const problems = await loadProblems(async (f) => (await fetch("/mock/" + f)).text());
+  const res = await benchUnkernel(createKernel, "/img/alpine-tccpy.erofs", problems, { log, worker });
+  res.wall = Math.round(performance.now() - t0); await save(worker ? "unkernel-worker" : "unkernel", res);
+}
+function py() {
+  window.__status = "running"; const t0 = performance.now();
+  const w = new Worker("/py-worker.mjs", { type: "module" });
+  w.onmessage = async (e) => { if (e.data.log) log(e.data.log); if (e.data.done) { const r = e.data.done; r.workerStart = Math.round(t0); await save("pyodide", r); w.terminate(); } };
+  w.onerror = (e) => { log("worker error " + e.message); window.__status = "error"; };
+  w.postMessage("go");
+}
+window.__uk = uk; window.__py = py;
+document.getElementById("uk").onclick = () => uk(false);
+document.getElementById("ukw").onclick = () => uk(true);
+document.getElementById("py").onclick = py;
+log({ ua: navigator.userAgent });
+</script>

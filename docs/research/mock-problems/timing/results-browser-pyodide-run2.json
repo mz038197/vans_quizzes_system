@@ -1,0 +1,248 @@
+{
+ "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+ "date": "2026-12-12T03:15:24.607Z",
+ "boot": 4681.6,
+ "rows": [
+  {
+   "problem": "E",
+   "case": "small-1",
+   "runner": "pyodide sol.py",
+   "median": 6.7,
+   "min": 5.7,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-1",
+   "runner": "pyodide sol_input.py",
+   "median": 4.7,
+   "min": 4.5,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-2",
+   "runner": "pyodide sol.py",
+   "median": 5.1,
+   "min": 5,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-2",
+   "runner": "pyodide sol_input.py",
+   "median": 4.9,
+   "min": 4.1,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-3",
+   "runner": "pyodide sol.py",
+   "median": 5.3,
+   "min": 5,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "small-3",
+   "runner": "pyodide sol_input.py",
+   "median": 3.7,
+   "min": 3.6,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-1",
+   "runner": "pyodide sol.py",
+   "median": 7,
+   "min": 6.8,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-1",
+   "runner": "pyodide sol_input.py",
+   "median": 11.3,
+   "min": 9.9,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-2",
+   "runner": "pyodide sol.py",
+   "median": 5.9,
+   "min": 5.4,
+   "ok": true
+  },
+  {
+   "problem": "E",
+   "case": "large-2",
+   "runner": "pyodide sol_input.py",
+   "median": 9.7,
+   "min": 9.7,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-1",
+   "runner": "pyodide sol.py",
+   "median": 4.3,
+   "min": 4,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-1",
+   "runner": "pyodide sol_input.py",
+   "median": 2.7,
+   "min": 2.7,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-2",
+   "runner": "pyodide sol.py",
+   "median": 3.1,
+   "min": 3,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-2",
+   "runner": "pyodide sol_input.py",
+   "median": 2.7,
+   "min": 2.6,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-3",
+   "runner": "pyodide sol.py",
+   "median": 5.4,
+   "min": 4.2,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "small-3",
+   "runner": "pyodide sol_input.py",
+   "median": 3.4,
+   "min": 3.2,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-1",
+   "runner": "pyodide sol.py",
+   "median": 507.3,
+   "min": 498.9,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-1",
+   "runner": "pyodide sol_input.py",
+   "median": 2358.1,
+   "min": 1770.5,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-2",
+   "runner": "pyodide sol.py",
+   "median": 905.8,
+   "min": 717,
+   "ok": true
+  },
+  {
+   "problem": "N",
+   "case": "large-2",
+   "runner": "pyodide sol_input.py",
+   "median": 1708,
+   "min": 1656.4,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-1",
+   "runner": "pyodide sol.py",
+   "median": 6.4,
+   "min": 5.6,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-1",
+   "runner": "pyodide sol_input.py",
+   "median": 5.2,
+   "min": 5.1,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-2",
+   "runner": "pyodide sol.py",
+   "median": 6.1,
+   "min": 5.9,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-2",
+   "runner": "pyodide sol_input.py",
+   "median": 5.4,
+   "min": 5,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-3",
+   "runner": "pyodide sol.py",
+   "median": 6,
+   "min": 5.2,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "small-3",
+   "runner": "pyodide sol_input.py",
+   "median": 3.1,
+   "min": 3,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-1",
+   "runner": "pyodide sol.py",
+   "median": 567.3,
+   "min": 538,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-1",
+   "runner": "pyodide sol_input.py",
+   "median": 1893.4,
+   "min": 1873.3,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-2",
+   "runner": "pyodide sol.py",
+   "median": 630.3,
+   "min": 580.2,
+   "ok": true
+  },
+  {
+   "problem": "S",
+   "case": "large-2",
+   "runner": "pyodide sol_input.py",
+   "median": 2133.4,
+   "min": 2010.6,
+   "ok": true
+  }
+ ],
+ "workerStart": 601156
+}

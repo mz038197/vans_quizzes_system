@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createKernel } from "unkernel";
+import { loadPyodide } from "pyodide";
+import { loadProblems, benchUnkernel, benchPyodide } from "./bench-core.mjs";
+const MOCK = path.resolve(process.env.MOCK_DIR || "..");
+const IMG = path.resolve(process.env.UNKERNEL_IMG || "img/alpine-tccpy.erofs");
+const which = process.argv[2] || "all";
+const problems = await loadProblems(async (f) => fs.readFileSync(path.join(MOCK, f), "utf8"));
+const log = (o) => console.error(JSON.stringify(o));
+const out = { node: process.version, date: new Date().toISOString() };
+if (which === "all" || which === "unkernel") out.unkernel = await benchUnkernel(createKernel, IMG, problems, { log });
+if (which === "all" || which === "pyodide") out.pyodide = await benchPyodide(loadPyodide, {}, problems, { log });
+fs.writeFileSync(`results-node-${which}.json`, JSON.stringify(out, null, 1));
+process.exit(0);

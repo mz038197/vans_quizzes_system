@@ -1,0 +1,17 @@
+{
+  "name": "vc161",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "pyodide": "^314.0.8",
+    "unkernel": "^0.3.0-261211-8c60aa6"
+  }
+}
