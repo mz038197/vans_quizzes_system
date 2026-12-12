@@ -15,7 +15,8 @@ export const VERDICT_LABELS = Object.freeze({
   correct: '通過',
 });
 
-const RUN_FAILURES = new Set(['timelimit', 'output-limit', 'run-error']);
+// The run failures (the same names as program_code.RUN_FAILURES).
+export const RUN_FAILURES = new Set(['timelimit', 'output-limit', 'run-error']);
 
 // compileOk: the compile result of run(). outcome: a case outcome of run().
 // passed: the compare result (judge() or the digest match). Returns null for 'aborted'.

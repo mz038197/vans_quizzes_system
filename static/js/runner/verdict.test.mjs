@@ -1,7 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { verdictFor, VERDICT_LABELS, VERDICT_ORDER } from './verdict.mjs';
+import { readFileSync } from 'node:fs';
+
+import { verdictFor, RUN_FAILURES, VERDICT_LABELS, VERDICT_ORDER } from './verdict.mjs';
+
+// The same names as program_code.py (tests/test_verdict_names.py reads this file too).
+const NAMES = JSON.parse(readFileSync(new URL('./verdict_names.json', import.meta.url), 'utf8'));
+
+test('verdict: the Chinese names are the shared names', () => {
+  assert.deepEqual(VERDICT_LABELS, NAMES.labels);
+});
+
+test('verdict: the run failures are the shared names', () => {
+  assert.deepEqual([...RUN_FAILURES].sort(), [...NAMES.run_failures].sort());
+});
 
 test('verdict: the names and the order', () => {
   assert.deepEqual(VERDICT_ORDER, [
