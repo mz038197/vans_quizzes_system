@@ -1666,6 +1666,16 @@ def pyodide_file(version, filename):
     return response
 
 
+@app.route('/runtime/codemirror/<version>/<filename>')
+def codemirror_file(version, filename):
+    """The CodeMirror 6 bundle of the take page (VC-185). The version is in the URL, so the cache is long."""
+    if version != program_code.CODEMIRROR_VERSION or filename != program_code.CODEMIRROR_FILE:
+        abort(404)
+    folder = os.path.join(app.root_path, 'static', 'js', 'vendor', 'codemirror', version)
+    response = send_from_directory(folder, filename, mimetype='text/javascript', max_age=31536000)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
 
 @app.route('/runtime/unkernel/<version>/<path:filename>')
 def unkernel_file(version, filename):
@@ -1783,6 +1793,35 @@ def confirm_append_quiz_md(quiz_bank_id):
         'total_questions': total_questions,
         'warnings': parsed.get('warnings', []),
     })
+
+@app.route('/api/quiz/<code>/questions/<int:question_id>/tests')
+def program_code_tests(code, question_id):
+    """The Test Cases of one 程式題 for the take page (VC-185, ADR 0017): never the hidden outputs.
+
+    The checks are the same as at hand-in: the Class Session and the Quiz Bank (?bank=), the window, and the
+    question must be in this Take.
+    """
+    ClassSession.query.filter_by(code=code).first_or_404()
+    if request.args.get('bank') in (None, ''):
+        return jsonify({'error': '缺少題庫，請重新開啟測驗'}), 400
+    entry = find_student_entry(code, request.args.get('bank'))
+    now = datetime.utcnow()
+    if now < entry.class_session.starts_at:
+        return jsonify({'error': '這堂課還沒開始', 'status': class_session_rules.SOON}), 403
+    if not class_session_rules.accepts_hand_in(entry.class_session, now):
+        return jsonify({'error': '課堂已結束', 'status': class_session_rules.DONE}), 403
+    if entry.quiz_bank.quiz_mode == 'practice':
+        practice_session = session.get(get_practice_session_key(entry.take_key)) or {}
+        take_ids = practice_session.get('question_ids') or []
+    else:
+        take_ids = [q.id for q in Question.query.filter_by(quiz_bank_id=entry.quiz_bank.id).all()]
+    question = db.session.get(Question, question_id) if question_id in take_ids else None
+    if question is None or question.question_type != 'program_code':
+        return jsonify({'error': '這一題不在這次測驗中'}), 404
+    response = jsonify({'tests': program_code.take_tests(question.stored_data())})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 
 @app.route('/api/quiz/<code>/submit', methods=['POST'])
 def submit_quiz(code):
