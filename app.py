@@ -1800,6 +1800,41 @@ def confirm_append_quiz_md(quiz_bank_id):
         'warnings': parsed.get('warnings', []),
     })
 
+def open_take_entry(code, quiz_bank_id, soon_error, done_error):
+    """(entry, None) when the Take of quiz_bank_id is open now, else (None, the refusal response).
+
+    A request names its Quiz Bank; there is no fallback to the first offered one. 404 for an unknown code or
+    Quiz Bank, 400 without a Quiz Bank, 403 with soon_error before the window and done_error after it.
+    """
+    ClassSession.query.filter_by(code=code).first_or_404()
+    if quiz_bank_id in (None, ''):
+        return None, (jsonify({'error': '缺少題庫，請重新開啟測驗'}), 400)
+    entry = find_student_entry(code, quiz_bank_id)
+    now = datetime.utcnow()
+    if now < entry.class_session.starts_at:
+        return None, (jsonify({'error': soon_error, 'status': class_session_rules.SOON}), 403)
+    if not class_session_rules.accepts_hand_in(entry.class_session, now):
+        return None, (jsonify({'error': done_error, 'status': class_session_rules.DONE}), 403)
+    return entry, None
+
+
+def take_questions(entry):
+    """(take_order, questions in Take Order) of this Take, or None when the practice session is gone.
+
+    Practice: the drawn ids of the session. Fixed: the frozen Take Order of the session, else the bank order.
+    """
+    if entry.quiz_bank.quiz_mode == 'practice':
+        practice_session = session.get(get_practice_session_key(entry.take_key))
+        if not practice_session or not practice_session.get('question_ids'):
+            return None
+        take_order = list(practice_session['question_ids'])
+        loaded = Question.query.filter(Question.id.in_(take_order)).all()
+        return take_order, questions_in_id_order(loaded, take_order)
+    bank_questions = Question.query.filter_by(quiz_bank_id=entry.quiz_bank.id).order_by(Question.order_index).all()
+    take_order = resolve_fixed_take_order_for_submit(entry.take_key, [q.id for q in bank_questions])
+    return take_order, questions_in_id_order(bank_questions, take_order)
+
+
 @app.route('/api/quiz/<code>/questions/<int:question_id>/tests')
 def program_code_tests(code, question_id):
     """The Test Cases of one 程式題 for the take page (VC-185, ADR 0017): never the hidden outputs.
@@ -1807,21 +1842,12 @@ def program_code_tests(code, question_id):
     The checks are the same as at hand-in: the Class Session and the Quiz Bank (?bank=), the window, and the
     question must be in this Take.
     """
-    ClassSession.query.filter_by(code=code).first_or_404()
-    if request.args.get('bank') in (None, ''):
-        return jsonify({'error': '缺少題庫，請重新開啟測驗'}), 400
-    entry = find_student_entry(code, request.args.get('bank'))
-    now = datetime.utcnow()
-    if now < entry.class_session.starts_at:
-        return jsonify({'error': '這堂課還沒開始', 'status': class_session_rules.SOON}), 403
-    if not class_session_rules.accepts_hand_in(entry.class_session, now):
-        return jsonify({'error': '課堂已結束', 'status': class_session_rules.DONE}), 403
-    if entry.quiz_bank.quiz_mode == 'practice':
-        practice_session = session.get(get_practice_session_key(entry.take_key)) or {}
-        take_ids = practice_session.get('question_ids') or []
-    else:
-        take_ids = [q.id for q in Question.query.filter_by(quiz_bank_id=entry.quiz_bank.id).all()]
-    question = db.session.get(Question, question_id) if question_id in take_ids else None
+    entry, refusal = open_take_entry(code, request.args.get('bank'), soon_error='這堂課還沒開始',
+                                     done_error='課堂已結束')
+    if refusal:
+        return refusal
+    take = take_questions(entry)
+    question = next((q for q in take[1] if q.id == question_id), None) if take else None
     if question is None or question.question_type != 'program_code':
         return jsonify({'error': '這一題不在這次測驗中'}), 404
     response = jsonify({'tests': program_code.take_tests(question.stored_data())})
@@ -1832,17 +1858,11 @@ def program_code_tests(code, question_id):
 @app.route('/api/quiz/<code>/submit', methods=['POST'])
 def submit_quiz(code):
     data = request.get_json(silent=True) or {}
-    # A hand-in names its Quiz Bank; there is no fallback to the first offered one.
-    ClassSession.query.filter_by(code=code).first_or_404()
-    if data.get('quiz_bank_id') in (None, ''):
-        return jsonify({'error': '缺少題庫，請重新開啟測驗'}), 400
-    entry = find_student_entry(code, data.get('quiz_bank_id'))
-    now = datetime.utcnow()
-    if now < entry.class_session.starts_at:
-        return jsonify({'error': '這堂課還沒開始，不能交卷', 'status': class_session_rules.SOON}), 403
-    if not class_session_rules.accepts_hand_in(entry.class_session, now):
-        # Nothing is stored (spec #2 "Window check").
-        return jsonify({'error': LATE_HAND_IN_ERROR, 'status': class_session_rules.DONE}), 403
+    # Nothing is stored when the window is closed (spec #2 "Window check").
+    entry, refusal = open_take_entry(code, data.get('quiz_bank_id'), soon_error='這堂課還沒開始，不能交卷',
+                                     done_error=LATE_HAND_IN_ERROR)
+    if refusal:
+        return refusal
     quiz_bank = entry.quiz_bank
 
     student_name = data.get('student_name')
@@ -1855,19 +1875,11 @@ def submit_quiz(code):
     is_practice = quiz_bank.quiz_mode == 'practice'
     practice_session_key = get_practice_session_key(entry.take_key)
     take_session_key = get_take_session_key(entry.take_key)
-    practice_session = session.get(practice_session_key) if is_practice else None
 
-    if is_practice:
-        if not practice_session or not practice_session.get('question_ids'):
-            return jsonify({'error': '練習場次已失效，請重新開始練習'}), 400
-        take_order = list(practice_session['question_ids'])
-        loaded = Question.query.filter(Question.id.in_(take_order)).all()
-        questions = questions_in_id_order(loaded, take_order)
-    else:
-        bank_questions = Question.query.filter_by(quiz_bank_id=quiz_bank.id).order_by(Question.order_index).all()
-        bank_ids = [q.id for q in bank_questions]
-        take_order = resolve_fixed_take_order_for_submit(entry.take_key, bank_ids)
-        questions = questions_in_id_order(bank_questions, take_order)
+    take = take_questions(entry)
+    if take is None:
+        return jsonify({'error': '練習場次已失效，請重新開始練習'}), 400
+    take_order, questions = take
 
     answers = parsons.hand_in_labels(questions, answers, app.config['SECRET_KEY'], entry.take_key)
     try:
