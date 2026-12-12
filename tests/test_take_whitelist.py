@@ -23,6 +23,9 @@ QUESTIONS = {
                            'slots': {'1': {'answer': 'n', 'options': ['n', 'm']}}},
     'parsons': {'code_blocks': {'A': 'total = 0', 'B': 'print(total)'}, 'answer_slots': 2,
                 'slot_answers': {'1': 'A', '2': 'B'}},
+    'program_code': {'language': 'python', 'starter': '', 'reference_solution': 'print(6)', 'time_limit_ms': 5000,
+                     'salt': 'ab', 'tests': [{'id': 't1', 'input': '', 'output': '6', 'hidden': False,
+                                              'digest': 'cd'}]},
 }
 
 COMMON = {'id', 'question_type', 'question_text', 'points', 'image'}
@@ -33,8 +36,10 @@ ALLOWED = {
     'dropdown': COMMON | {'options'},
     'dropdown_fillblank': COMMON | {'dropdown_fill'},
     'parsons': COMMON | {'parsons'},
+    'program_code': COMMON | {'program_code'},
 }
-ANSWER_KEYS = {'correct_answer', 'correct_answers', 'slot_answers', 'correct_order', 'explanation', 'answer'}
+ANSWER_KEYS = {'correct_answer', 'correct_answers', 'slot_answers', 'correct_order', 'explanation', 'answer',
+               'reference_solution', 'tests', 'output', 'digest'}
 
 
 def _bank_with_six_types(mode='fixed'):

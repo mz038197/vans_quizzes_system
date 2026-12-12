@@ -1,9 +1,10 @@
-from flask import Flask, abort, make_response, render_template, request, jsonify, redirect, url_for, session, send_from_directory
+from flask import Flask, Request, abort, make_response, render_template, request, jsonify, redirect, url_for, session, send_from_directory, send_file, Response
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
 import base64
 import binascii
 import csv
+import gzip
 import io
 import json
 import logging
@@ -30,6 +31,7 @@ from page_nav import register_page_nav
 import folder_cover
 import dropdown_fill
 import parsons
+import program_code
 import teacher_stats
 import class_session_rules
 import grade_stats
@@ -54,7 +56,24 @@ logger = logging.getLogger(__name__)
 # No default: a missing FLASK_ENV must not quietly become development (teacher_auth.check_environment).
 ENVIRONMENT = check_environment(os.environ.get('FLASK_ENV'))
 
+# Only the create and update APIs of a question take a 程式題 with large Test Cases (up to 16 MiB). The
+# handlers refuse any other question type over MAX_CONTENT_LENGTH (4 MiB), as every other path does.
+PROGRAM_CODE_ENDPOINTS = frozenset({'manage_questions', 'manage_question'})
+PROGRAM_CODE_MAX_BYTES = 16 * 1024 * 1024
+
+
+class ProgramCodeBodyLimitRequest(Request):
+    """Raises the body limit to PROGRAM_CODE_MAX_BYTES for the PROGRAM_CODE_ENDPOINTS (程式題 save)."""
+
+    @property
+    def max_content_length(self):
+        if self.endpoint in PROGRAM_CODE_ENDPOINTS and self.method in ('POST', 'PUT'):
+            return PROGRAM_CODE_MAX_BYTES
+        return super().max_content_length
+
+
 app = Flask(__name__)
+app.request_class = ProgramCodeBodyLimitRequest
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', DEFAULT_SECRET_KEY)
 app.jinja_env.filters['utc8'] = format_wall_clock_utc8
 
@@ -110,10 +129,12 @@ QUESTION_TYPE_NAMES = {
     'dropdown': '下拉選單',
     'dropdown_fillblank': '下拉選單填空題',
     'parsons': '程式碼排序題',
+    'program_code': '程式題',
 }
 app.jinja_env.globals['question_type_names'] = QUESTION_TYPE_NAMES
 app.jinja_env.globals['parsons'] = parsons  # Parsons rows for the templates
 app.jinja_env.globals['dropdown_fill'] = dropdown_fill  # 下拉選單填空題 rows for the templates
+app.jinja_env.globals['program_code'] = program_code  # 程式題 summaries for the templates
 
 @app.template_global()
 def quiz_mode_label(quiz_mode):
@@ -268,8 +289,16 @@ def json_not_found(error):
 def json_too_large(error):
     """An upload over MAX_CONTENT_LENGTH: API callers get JSON with a message they can show."""
     if request.path.startswith('/api/'):
-        return jsonify({'error': '檔案太大，最多 4 MB'}), 413
+        too_big_for_program_code = (request.endpoint in PROGRAM_CODE_ENDPOINTS
+                                    and (request.content_length or 0) > PROGRAM_CODE_MAX_BYTES)
+        return jsonify({'error': '檔案太大，最多 16 MB' if too_big_for_program_code else '檔案太大，最多 4 MB'}), 413
     return error
+
+
+def refuse_large_unless_program_code(question_type):
+    """Over MAX_CONTENT_LENGTH is for a 程式題 only (ProgramCodeBodyLimitRequest let it in)."""
+    if question_type != 'program_code' and len(request.get_data(cache=True)) > app.config['MAX_CONTENT_LENGTH']:
+        raise RequestEntityTooLarge()
 
 LATE_HAND_IN_ERROR = '課堂已結束，這份作答沒有被收下'
 
@@ -629,8 +658,8 @@ def normalize_question_data(raw_data):
     return data
 
 
-def validate_question_data_payload(raw_data, question_type=None):
-    """Return (normalized_data, error_message)."""
+def validate_question_data_payload(raw_data, question_type=None, stored_data=None):
+    """Return (normalized_data, error_message). stored_data is the saved question_data on an update."""
     payload = dict(raw_data or {})
     had_image = 'image' in payload
     normalized = normalize_question_data(payload)
@@ -639,6 +668,11 @@ def validate_question_data_payload(raw_data, question_type=None):
     if question_type == 'dropdown_fillblank':
         fill_error = dropdown_fill.data_error(normalized)
         return (None, fill_error) if fill_error else (normalized, None)
+    if question_type == 'program_code':
+        code_error = program_code.data_error(normalized) or program_code.update_error(normalized, stored_data)
+        if code_error:
+            return None, code_error
+        return program_code.prepare_for_save(normalized, stored_data or {}), None
     parsons_error = parsons.data_error(normalized)
     if parsons_error:
         return None, parsons_error
@@ -747,6 +781,10 @@ def grade_question(question, user_answer, points=None):
 
     if question.question_type == 'parsons':
         return points if parsons.is_correct(question_data, user_answer) else 0
+
+    if question.question_type == 'program_code':
+        # The stored answer of program_code.hand_in(): only its stored cases count (ADR 0017).
+        return program_code.score(user_answer, points)
 
     return 0
 
@@ -1261,6 +1299,7 @@ def take_quiz(code):
             question_count=quiz_bank.session_question_count or 10,
             # Explicit points depend on the draw, so the start page cannot know the total yet.
             total_points=practice_total if practice_mode == 'average' else None,
+            has_c_question=program_code.has_c_question(Question.query.filter_by(quiz_bank_id=quiz_bank.id)),
             **entry.page_context(),
         )
 
@@ -1379,11 +1418,14 @@ def manage_questions(quiz_bank_id):
                     question_data['parsons_unused'] = parsons.unused_fragments(stored)
                 if q.question_type == 'dropdown_fillblank':
                     question_data['dropdown_fill'] = dropdown_fill.editor_view(question_data['question_data'])
+                if q.question_type == 'program_code':
+                    question_data['program_code'] = program_code.editor_view(question_data['question_data'])
             questions_data.append(question_data)
         return jsonify(questions_data)
     
     elif request.method == 'POST':
         data = request.get_json() or {}
+        refuse_large_unless_program_code(data.get('question_type'))
         points, points_error = parse_points(data.get('points', 1))
         if points_error:
             return jsonify({'error': points_error}), 400
@@ -1420,6 +1462,8 @@ def manage_question(question_id):
     
     if request.method == 'PUT':
         data = request.get_json() or {}
+        stored_type = question.question_type
+        refuse_large_unless_program_code(data.get('question_type', stored_type))
         if 'points' in data:
             points, points_error = parse_points(data.get('points'))
             if points_error:
@@ -1430,7 +1474,8 @@ def manage_question(question_id):
         question.question_type = data.get('question_type', question.question_type)
         if 'question_data' in data:
             question_payload, payload_error = validate_question_data_payload(
-                data.get('question_data', {}), data.get('question_type', question.question_type))
+                data.get('question_data', {}), data.get('question_type', question.question_type),
+                question.stored_data() if stored_type == 'program_code' else None)
             if payload_error:
                 return jsonify({'error': payload_error}), 400
             question.question_data = json.dumps(question_payload)
@@ -1449,6 +1494,12 @@ def manage_question(question_id):
 def copy_question(question_id):
     """Add a new Question with the same content right after the source."""
     source = owned_or_404(Question, question_id)
+    question_data = source.question_data
+    if source.question_type == 'program_code':
+        language = (request.get_json(silent=True) or {}).get('language')
+        if language is not None and language not in program_code.LANGUAGES:
+            return jsonify({'error': '請選擇語言：C 或 Python'}), 400
+        question_data = json.dumps(program_code.copy_data(source.stored_data(), language))
 
     position = source.order_index or 0
     Question.query.filter(
@@ -1460,7 +1511,7 @@ def copy_question(question_id):
         title=source.title,
         question_text=source.question_text,
         question_type=source.question_type,
-        question_data=source.question_data,
+        question_data=question_data,
         points=source.points,
         order_index=position + 1,
         category=source.category,
@@ -1606,6 +1657,64 @@ def confirm_import_quiz_md():
         'question_count': len(parsed['questions']),
     })
 
+_RUNTIME_MIMETYPES = {'.mjs': 'text/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip',
+                      '.json': 'application/json'}
+
+
+def runtime_file(known, folder, filename, mimetype):
+    """A runtime file with the long cache (the version is in the URL), or 404 when it is not a known file."""
+    if not known:
+        abort(404)
+    response = send_from_directory(folder, filename, mimetype=mimetype,
+                                   max_age=program_code.RUNTIME_MAX_AGE_SECONDS)
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
+
+@app.route('/runtime/pyodide/<version>/<filename>')
+def pyodide_file(version, filename):
+    """Pyodide files for the Python runner (VC-183). The version is in the URL, so the cache is long."""
+    known = version == program_code.PYODIDE_VERSION and filename in program_code.PYODIDE_FILES
+    return runtime_file(known, os.path.join(app.root_path, 'vendor', 'pyodide', version), filename,
+                        _RUNTIME_MIMETYPES.get(os.path.splitext(filename)[1]))
+
+
+@app.route('/runtime/codemirror/<version>/<filename>')
+def codemirror_file(version, filename):
+    """The CodeMirror 6 bundle of the take page (VC-185). The version is in the URL, so the cache is long."""
+    known = version == program_code.CODEMIRROR_VERSION and filename == program_code.CODEMIRROR_FILE
+    return runtime_file(known, os.path.join(app.root_path, 'static', 'js', 'vendor', 'codemirror', version),
+                        filename, 'text/javascript')
+
+
+@app.route('/runtime/unkernel/<version>/<path:filename>')
+def unkernel_file(version, filename):
+    """unkernel files for the C runner (VC-184). The wasm is stored gzipped and sent with Content-Encoding: gzip."""
+    known = version == program_code.UNKERNEL_VERSION and filename in program_code.UNKERNEL_FILES
+    folder = os.path.join(app.root_path, 'vendor', 'unkernel', version)
+    mimetype = _RUNTIME_MIMETYPES.get(os.path.splitext(filename)[1])
+    if not known or not filename.endswith('.wasm'):
+        return runtime_file(known, folder, filename, mimetype)
+    path = os.path.join(folder, filename + '.gz')
+    if 'gzip' in request.accept_encodings:
+        response = send_file(path, mimetype=mimetype, conditional=True,
+                             max_age=program_code.RUNTIME_MAX_AGE_SECONDS)
+        response.headers['Content-Encoding'] = 'gzip'
+    else:
+        with gzip.open(path, 'rb') as f:
+            response = Response(f.read(), mimetype=mimetype)
+    response.headers['Vary'] = 'Accept-Encoding'
+    response.headers['Cache-Control'] = program_code.RUNTIME_CACHE_CONTROL
+    return response
+
+
+@app.route('/runtime/c-image/<image_id>/<filename>')
+def c_image_file(image_id, filename):
+    """The tcc image for the C runner (VC-184). unkernel reads it with Range requests."""
+    known = image_id == program_code.C_IMAGE_ID and filename == program_code.C_IMAGE_FILE
+    return runtime_file(known, os.path.join(app.root_path, 'vendor', 'c-image', image_id), filename,
+                        'application/octet-stream')
+
 @app.route('/api/import-quiz-md/template')
 @teacher_required
 def download_import_template():
@@ -1691,20 +1800,69 @@ def confirm_append_quiz_md(quiz_bank_id):
         'warnings': parsed.get('warnings', []),
     })
 
+def open_take_entry(code, quiz_bank_id, soon_error, done_error):
+    """(entry, None) when the Take of quiz_bank_id is open now, else (None, the refusal response).
+
+    A request names its Quiz Bank; there is no fallback to the first offered one. 404 for an unknown code or
+    Quiz Bank, 400 without a Quiz Bank, 403 with soon_error before the window and done_error after it.
+    """
+    ClassSession.query.filter_by(code=code).first_or_404()
+    if quiz_bank_id in (None, ''):
+        return None, (jsonify({'error': '缺少題庫，請重新開啟測驗'}), 400)
+    entry = find_student_entry(code, quiz_bank_id)
+    now = datetime.utcnow()
+    if now < entry.class_session.starts_at:
+        return None, (jsonify({'error': soon_error, 'status': class_session_rules.SOON}), 403)
+    if not class_session_rules.accepts_hand_in(entry.class_session, now):
+        return None, (jsonify({'error': done_error, 'status': class_session_rules.DONE}), 403)
+    return entry, None
+
+
+def take_questions(entry):
+    """(take_order, questions in Take Order) of this Take, or None when the practice session is gone.
+
+    Practice: the drawn ids of the session. Fixed: the frozen Take Order of the session, else the bank order.
+    """
+    if entry.quiz_bank.quiz_mode == 'practice':
+        practice_session = session.get(get_practice_session_key(entry.take_key))
+        if not practice_session or not practice_session.get('question_ids'):
+            return None
+        take_order = list(practice_session['question_ids'])
+        loaded = Question.query.filter(Question.id.in_(take_order)).all()
+        return take_order, questions_in_id_order(loaded, take_order)
+    bank_questions = Question.query.filter_by(quiz_bank_id=entry.quiz_bank.id).order_by(Question.order_index).all()
+    take_order = resolve_fixed_take_order_for_submit(entry.take_key, [q.id for q in bank_questions])
+    return take_order, questions_in_id_order(bank_questions, take_order)
+
+
+@app.route('/api/quiz/<code>/questions/<int:question_id>/tests')
+def program_code_tests(code, question_id):
+    """The Test Cases of one 程式題 for the take page (VC-185, ADR 0017): never the hidden outputs.
+
+    The checks are the same as at hand-in: the Class Session and the Quiz Bank (?bank=), the window, and the
+    question must be in this Take.
+    """
+    entry, refusal = open_take_entry(code, request.args.get('bank'), soon_error='這堂課還沒開始',
+                                     done_error='課堂已結束')
+    if refusal:
+        return refusal
+    take = take_questions(entry)
+    question = next((q for q in take[1] if q.id == question_id), None) if take else None
+    if question is None or question.question_type != 'program_code':
+        return jsonify({'error': '這一題不在這次測驗中'}), 404
+    response = jsonify({'tests': program_code.take_tests(question.stored_data())})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/quiz/<code>/submit', methods=['POST'])
 def submit_quiz(code):
     data = request.get_json(silent=True) or {}
-    # A hand-in names its Quiz Bank; there is no fallback to the first offered one.
-    ClassSession.query.filter_by(code=code).first_or_404()
-    if data.get('quiz_bank_id') in (None, ''):
-        return jsonify({'error': '缺少題庫，請重新開啟測驗'}), 400
-    entry = find_student_entry(code, data.get('quiz_bank_id'))
-    now = datetime.utcnow()
-    if now < entry.class_session.starts_at:
-        return jsonify({'error': '這堂課還沒開始，不能交卷', 'status': class_session_rules.SOON}), 403
-    if not class_session_rules.accepts_hand_in(entry.class_session, now):
-        # Nothing is stored (spec #2 "Window check").
-        return jsonify({'error': LATE_HAND_IN_ERROR, 'status': class_session_rules.DONE}), 403
+    # Nothing is stored when the window is closed (spec #2 "Window check").
+    entry, refusal = open_take_entry(code, data.get('quiz_bank_id'), soon_error='這堂課還沒開始，不能交卷',
+                                     done_error=LATE_HAND_IN_ERROR)
+    if refusal:
+        return refusal
     quiz_bank = entry.quiz_bank
 
     student_name = data.get('student_name')
@@ -1717,21 +1875,18 @@ def submit_quiz(code):
     is_practice = quiz_bank.quiz_mode == 'practice'
     practice_session_key = get_practice_session_key(entry.take_key)
     take_session_key = get_take_session_key(entry.take_key)
-    practice_session = session.get(practice_session_key) if is_practice else None
 
-    if is_practice:
-        if not practice_session or not practice_session.get('question_ids'):
-            return jsonify({'error': '練習場次已失效，請重新開始練習'}), 400
-        take_order = list(practice_session['question_ids'])
-        loaded = Question.query.filter(Question.id.in_(take_order)).all()
-        questions = questions_in_id_order(loaded, take_order)
-    else:
-        bank_questions = Question.query.filter_by(quiz_bank_id=quiz_bank.id).order_by(Question.order_index).all()
-        bank_ids = [q.id for q in bank_questions]
-        take_order = resolve_fixed_take_order_for_submit(entry.take_key, bank_ids)
-        questions = questions_in_id_order(bank_questions, take_order)
+    take = take_questions(entry)
+    if take is None:
+        return jsonify({'error': '練習場次已失效，請重新開始練習'}), 400
+    take_order, questions = take
 
     answers = parsons.hand_in_labels(questions, answers, app.config['SECRET_KEY'], entry.take_key)
+    try:
+        answers = program_code.hand_in_answers(questions, answers)
+    except program_code.HandInError as error:
+        # Nothing is stored (ADR 0017).
+        return jsonify({'error': str(error)}), 400
 
     scoring_mode, scoring_total = get_bank_scoring(quiz_bank)
     points_map = effective_points_map(questions, scoring_mode, scoring_total)
@@ -1805,6 +1960,14 @@ def view_submission_as_teacher(quiz_bank_id, submission_id):
     submission = Submission.query.filter_by(id=submission_id, quiz_bank_id=quiz_bank.id).first_or_404()
     return render_submission_result(submission, teacher_view=True)
 
+def is_answer_correct(question, user_answer):
+    """答對 on the result page and the 成績 page. A 程式題 is right only when every stored Test Case passed
+    (部分通過 is wrong); another type is right when it scores (points=1, so a 0-point question still counts)."""
+    if question.question_type == 'program_code':
+        return program_code.is_fully_correct(user_answer)
+    return grade_question(question, user_answer, points=1) > 0
+
+
 def render_submission_result(submission, teacher_view=False):
     if submission.session_question_ids:
         question_ids = json.loads(submission.session_question_ids)
@@ -1822,11 +1985,7 @@ def render_submission_result(submission, teacher_view=False):
         # Use explicit None check so a legitimate 0 total is preserved.
         snap_total = submission.total_points if submission.total_points is not None else 100
     question_points = effective_points_map(questions, snap_mode, snap_total)
-    # Right or wrong comes from the same judgement as the score (points=1 so a 0-point question still counts).
-    correct_ids = {
-        q.id for q in questions
-        if grade_question(q, student_answers.get(str(q.id)), points=1) > 0
-    }
+    correct_ids = {q.id for q in questions if is_answer_correct(q, student_answers.get(str(q.id)))}
     return render_template(
         'result.html',
         submission=submission,
@@ -1953,7 +2112,7 @@ def quiz_bank_grades(quiz_bank, class_session=None, query=''):
         for qid in take_order:
             question = by_id.get(qid)
             if question is not None:  # same judgement as the result page (render_submission_result)
-                judgements.append((qid, grade_question(question, answers.get(str(qid)), points=1) > 0))
+                judgements.append((qid, is_answer_correct(question, answers.get(str(qid)))))
     missed = grade_stats.most_missed(judgements)
     for row in missed:
         question = by_id[row['question_id']]

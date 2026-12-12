@@ -2,12 +2,14 @@
 {% import "_ui.html" as ui %}
 {% from "_quiz_entry.html" import num %}
 {% import "_parsons.html" as pz %}
+{% import "_program_code_result.html" as pcr %}
 
 {% block title %}成績單 - {{ submission.quiz_bank.title }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_code.css') }}">
 {% endblock %}
 
 {% block student_name %}{{ submission.student_name }}{% endblock %}
@@ -53,7 +55,9 @@
     {% set user_answer = student_answers.get(question.id|string) %}
     {% set is_correct = question.id in correct_ids %}
     {% set points = (question_points or {}).get(question.id, question.points) %}
-    <article class="qz-rv {{ 'ok' if is_correct else 'bad' }}" id="rv-{{ question.id }}"
+    {% set pc_view = program_code.result_view(question_data, user_answer, points) if question.question_type == 'program_code' else none %}
+    {% set pc_partial = pc_view and pc_view.state == 'partial' %}
+    <article class="qz-rv {{ 'ok' if is_correct else ('part' if pc_partial else 'bad') }}" id="rv-{{ question.id }}"
              data-correct="{{ 1 if is_correct else 0 }}" data-flag="{{ 1 if question.id in flags else 0 }}">
         <div class="qz-rv-h">
             {{ ui.type_badge(question.question_type) }}
@@ -61,6 +65,7 @@
             {% if question.id in flags %}<span class="qz-flagpill"><i class="far fa-flag" aria-hidden="true"></i> 稍後再看</span>{% endif %}
             <span class="st">
                 {% if is_correct %}<i class="fas fa-check" aria-hidden="true"></i> 答對 +{{ num(points) }}
+                {% elif pc_partial %}<i class="fas fa-adjust" aria-hidden="true"></i> 部分通過 {{ pc_view.passed }}/{{ pc_view.total }} +{{ num(pc_view.score) }}
                 {% else %}<i class="fas fa-times" aria-hidden="true"></i> 答錯 +0{% endif %}
             </span>
         </div>
@@ -124,6 +129,9 @@
             {{ pz.program(parsons.program(question_data, parsons.answers(question_data))) }}
             {% endif %}
         </div>
+
+        {% elif question.question_type == 'program_code' %}
+        {{ pcr.answer(pc_view, teacher_view) }}
         {% endif %}
 
         {% if question_data.get('explanation') %}

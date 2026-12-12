@@ -1,0 +1,15 @@
+{
+  "name": "vcquiz-codemirror-bundle",
+  "private": true,
+  "description": "Builds static/js/vendor/codemirror/<version>/codemirror.mjs once (VC-185). Run: npm ci && node build.mjs",
+  "type": "module",
+  "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-cpp": "6.0.3",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "esbuild": "0.28.2"
+  }
+}

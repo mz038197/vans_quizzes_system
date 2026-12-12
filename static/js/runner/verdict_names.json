@@ -1,0 +1,12 @@
+{
+  "note": "The Verdict names and their Chinese names, the same in program_code.py and verdict.mjs. Both test suites read this file. On a compile failure the server stores compiler-error for each Test Case.",
+  "labels": {
+    "compiler-error": "編譯錯誤",
+    "timelimit": "逾時",
+    "output-limit": "輸出超過上限",
+    "run-error": "執行錯誤",
+    "wrong-answer": "答案錯誤",
+    "correct": "通過"
+  },
+  "run_failures": ["timelimit", "output-limit", "run-error"]
+}

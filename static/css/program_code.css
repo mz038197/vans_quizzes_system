@@ -1,0 +1,99 @@
+/* 程式題 (program_code) editor in the question dialog */
+.pc-tests { display: grid; gap: var(--s1); }
+.pc-test { padding: var(--s1); }
+.pc-io-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); margin-top: var(--s0); }
+.pc-io textarea { width: 100%; }
+.pc-file { max-width: 60%; font-size: var(--fs-xs); }
+.pc-gen-status { margin-top: var(--s0); }
+.pc-gen-info { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s0); }
+.pc-gen-info:empty { display: none; }
+.pc-slow, .pc-changed { color: var(--warning); font-weight: 600; }
+.pc-problem { color: var(--danger); font-weight: 600; }
+.pc-stderr { width: 100%; max-height: 10rem; overflow: auto; margin: 0; white-space: pre-wrap; }
+.pc-test-changed { outline: 2px solid var(--warning); }
+.pc-stale { background: var(--warning-soft); color: var(--warning); border: 1px solid var(--warning); border-radius: var(--r-sm); padding: var(--s0) var(--s1); }
+
+/* 程式題 on the take page (VC-185): the statement on the left, the editor on the right */
+.pc-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s3); align-items: start; }
+.pc-work { display: grid; gap: var(--s1-5); }
+.pc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.pc-runtime { display: flex; align-items: center; gap: var(--s1); font-size: var(--fs-xs); color: var(--muted); }
+.pc-runtime[data-state="ready"] { color: var(--success); }
+.pc-runtime[data-state="failed"] { color: var(--danger); font-weight: 600; }
+.pc-runtime-bar { width: 8rem; }
+.pc-runtime-bar[hidden], .pc-runtime .btn[hidden] { display: none; }
+.pc-editor { border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); }
+.pc-editor .cm-editor { min-height: 18rem; max-height: 70vh; font-size: var(--fs-sm); }
+.pc-editor .cm-scroller { font-family: var(--mono); }
+.pc-editor .cm-editor.cm-focused { outline: 2px solid var(--focus); }
+.pc-fallback { width: 100%; min-height: 18rem; border: 0; resize: vertical; tab-size: 4; }
+.pc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.pc-actions .btn[hidden] { display: none; }
+.pc-results:empty { display: none; }
+/* 送出評分 (VC-186): the last Judging in its own block; the editor is read-only while it runs. */
+.pc-judging { border: 1px solid var(--border-strong); border-radius: var(--r-sm); padding: var(--s1); display: grid; gap: var(--s1); }
+.pc-judging-h { margin: 0; font-size: var(--fs-sm); }
+.pc-judging-stale .pc-judging-h { color: var(--warning); }
+.pc-is-judging .pc-editor { opacity: .75; }
+.pc-judging[hidden] { display: none; }
+
+/* Test Case rows: the take page and the result page (VC-188) use these classes */
+.pc-cases { display: grid; gap: var(--s0); }
+.pc-case { border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s0) var(--s1); }
+.pc-case > summary { cursor: pointer; list-style-position: outside; }
+.pc-case-h { display: inline-grid; grid-template-columns: 3.5em 3em minmax(6em, auto) auto; gap: var(--s1); align-items: center; }
+.pc-case-no { font-family: var(--mono); color: var(--muted); }
+.pc-case-kind { font-size: var(--fs-xs); color: var(--muted); }
+.pc-case-time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
+.pc-verdict { font-weight: 600; }
+.pc-v-correct { color: var(--success); }
+.pc-v-wrong-answer, .pc-v-run-error, .pc-v-compiler-error, .pc-v-output-limit { color: var(--danger); }
+.pc-v-timelimit { color: var(--warning); }
+.pc-v-aborted { color: var(--muted); }
+.pc-case-io { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1); margin-top: var(--s0); }
+.pc-io-h { font-size: var(--fs-xs); color: var(--muted); }
+.pc-io-text { margin: 0; max-height: 14rem; overflow: auto; white-space: pre; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s0); font-size: var(--fs-xs); }
+.pc-diff { margin: var(--s0) 0 0; color: var(--danger); }
+.pc-case-stderr { margin-top: var(--s0); font-size: var(--fs-xs); }
+
+.pc-custom > summary { cursor: pointer; }
+.pc-custom { display: grid; gap: var(--s1); }
+.pc-custom-input { width: 100%; }
+.pc-custom-io { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1); }
+
+/* A phone shows only 「請用電腦作答」 (the same breakpoint as quiz.css). */
+.pc-phone { display: none; }
+@media (max-width: 760px) {
+  .pc-split { grid-template-columns: 1fr; }
+  .pc-phone { display: block; }
+  .pc-work { display: none; }
+}
+/* A Take with a 程式題 uses a wider page, so that the editor has room. */
+.qz-wide:has(.pc-split) { max-width: 1400px; }
+
+/* The question pad and its legend (VC-187): a 程式題 counts as 已作答 only with a Judging.
+   未評分 = code with no Judging; 已修改 = code changed after the last Judging; 評分中 = a Judging runs. */
+.qz-pad .pc-unjudged, .qz-legend .pc-unjudged { border: 2px dashed var(--primary); color: var(--primary); }
+.qz-pad .pc-modified, .qz-legend .pc-modified {
+  background: color-mix(in srgb, var(--primary) 30%, var(--surface));
+  border: 2px dashed var(--primary);
+}
+.qz-pad .pc-judging, .qz-legend .pc-judging { border: 2px solid var(--primary); color: var(--primary); }
+.qz-pad .pc-judging { animation: pc-pad-pulse 1.2s ease-in-out infinite; }
+@keyframes pc-pad-pulse { 50% { background: color-mix(in srgb, var(--primary) 20%, var(--surface)); } }
+@media (prefers-reduced-motion: reduce) { .qz-pad .pc-judging { animation: none; } }
+
+/* Result page and Teacher view (VC-188): server-made code with CSS line numbers, no syntax colours. */
+.pc-result { display: grid; gap: var(--s1); }
+.pc-result h4 { margin: 0; font-size: var(--fs-sm); }
+.pc-result-lang { margin: 0; }
+.pc-code { margin: 0; counter-reset: pc-line; overflow-x: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s0) var(--s1); font-size: var(--fs-xs); white-space: pre; }
+.pc-line { display: block; min-height: 1.4em; }
+.pc-line::before { counter-increment: pc-line; content: counter(pc-line); display: inline-block; width: 3em; margin-right: var(--s1); text-align: right; color: var(--muted); user-select: none; }
+.pc-result-draft > summary, .pc-result-reference > summary { cursor: pointer; }
+.pc-v-none { color: var(--muted); }
+.pc-tag-deleted { font-size: var(--fs-xs); color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0 var(--s0); }
+.pc-result .pc-case-io { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media print {
+  .pc-code { overflow: visible; white-space: pre-wrap; break-inside: auto; }
+}

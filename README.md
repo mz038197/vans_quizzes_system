@@ -67,6 +67,20 @@ gunicorn app:app
 4. **開課堂**: 按「開課堂」，把課堂連結或 QR 碼給學生
 5. **查看成績**: 在成績頁面查看學生的作答結果
 
+### 執行測試
+
+Python 測試（在 Windows 上用 `py`，因為 `python` 可能是 Microsoft Store 的空殼）：
+
+```bash
+py -m pytest -q
+```
+
+JS 測試（程式題的 runner，只用 Node 內建的 test runner，不用 npm 套件）：
+
+```bash
+node --test "static/js/runner/*.test.mjs"
+```
+
 ## 🔧 技術架構
 
 ### 後端技術

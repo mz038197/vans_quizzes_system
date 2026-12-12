@@ -1,6 +1,6 @@
 {% extends "quiz_base.html" %}
 {% import "_ui.html" as ui %}
-{% from "_quiz_entry.html" import entry, num %}
+{% from "_quiz_entry.html" import entry, num, no_jspi_warning %}
 
 {% block title %}{{ quiz_bank.title }} - 測驗答題{% endblock %}
 
@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/quiz.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/parsons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown_fill.css') }}">
+{% if questions|selectattr('question_type', 'equalto', 'program_code')|list %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_code.css') }}">
+{% endif %}
 {% endblock %}
 
 {% block main_class %}qz-wide{% endblock %}
@@ -17,7 +20,8 @@
 {% set start_label = '開始作答' if is_practice else '開始測驗' %}
 
 <!-- 開始頁 -->
-{% call entry(quiz_bank, questions|length, total_points, start_label, 'startQuiz()', mode_label='隨機練習' if is_practice else '固定測驗', time_limit=time_limit_minutes, class_session=class_session, ends_at=session_ends_at, ends_in=session_ends_in) %}{% endcall %}
+{% set has_c_question = questions|selectattr('question_type', 'equalto', 'program_code')|map(attribute='program_code')|selectattr('language', 'equalto', 'c')|list %}
+{% call entry(quiz_bank, questions|length, total_points, start_label, 'startQuiz()', mode_label='隨機練習' if is_practice else '固定測驗', time_limit=time_limit_minutes, class_session=class_session, ends_at=session_ends_at, ends_in=session_ends_in) %}{% if has_c_question %}{{ no_jspi_warning() }}{% endif %}{% endcall %}
 
 <!-- 作答頁：左邊計時和題號格，右邊題目 -->
 <div class="qz-take" id="quiz-take" hidden
@@ -52,6 +56,11 @@
                 <li><i class="lg-flag" aria-hidden="true"></i>稍後再看</li>
                 <li><i class="lg-now" aria-hidden="true"></i>目前這題</li>
                 <li><i aria-hidden="true"></i>未作答</li>
+                {% if questions|selectattr('question_type', 'equalto', 'program_code')|list %}
+                <li><i class="pc-unjudged" aria-hidden="true"></i>未評分</li>
+                <li><i class="pc-modified" aria-hidden="true"></i>已修改</li>
+                <li><i class="pc-judging" aria-hidden="true"></i>評分中</li>
+                {% endif %}
             </ul>
             <button type="button" class="btn btn-primary btn-block qz-submit" onclick="submitQuiz()">交卷</button>
         </div>
@@ -88,9 +97,26 @@
                     <i class="far fa-flag" aria-hidden="true"></i> <span class="lbl">稍後再看</span>
                 </button>
             </div>
+            {% if question.question_type == 'program_code' %}
+            <!-- 程式題：左邊題目，右邊編輯器 (VC-185)。手機只顯示「請用電腦作答」。 -->
+            <div class="pc-split">
+                <div class="pc-statement">
+                    <div class="question-text">{{ question.question_text | trim }}</div>
+                    {% if question.image and question.image.data_url %}
+                    <img src="{{ question.image.data_url }}" alt="題目附圖" class="question-image" loading="lazy">
+                    {% endif %}
+                </div>
+                <div class="pc-take mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}"
+                     data-program-code='{{ question.program_code|tojson }}'
+                     data-tests-url="{{ url_for('program_code_tests', code=student_code, question_id=question.id, bank=quiz_bank.id) }}">
+                    <p class="note note-warn pc-phone">請用電腦作答</p>
+                </div>
+            </div>
+            {% else %}
             <div class="question-text">{{ question.question_text | trim }}</div>
             {% if question.image and question.image.data_url %}
             <img src="{{ question.image.data_url }}" alt="題目附圖" class="question-image" loading="lazy">
+            {% endif %}
             {% endif %}
 
             {% if question.question_type == 'single_choice' %}
@@ -139,6 +165,7 @@
 
             {% elif question.question_type == 'parsons' %}
             <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ question.parsons|tojson }}'></div>
+
             {% endif %}
 
             <div class="qz-nav-q">
@@ -163,6 +190,20 @@
 <script src="{{ url_for('static', filename='js/parsons_take.js') }}"></script>
 <script src="{{ url_for('static', filename='js/program_rows.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dropdown_fill_take.js') }}"></script>
+{% if questions|selectattr('question_type', 'equalto', 'program_code')|list %}
+<script src="{{ url_for('static', filename='js/program_code_take.js') }}"
+        data-codemirror-url="{{ program_code.codemirror_url() }}"
+        data-case-rows-url="{{ url_for('static', filename='js/runner/case_rows.mjs') }}"
+        data-judging-url="{{ url_for('static', filename='js/runner/judging.mjs') }}"
+        data-take-state-url="{{ url_for('static', filename='js/runner/take_state.mjs') }}"
+        data-take-key="{{ take_key }}"
+        data-source-limit-bytes="{{ program_code.SOURCE_LIMIT_BYTES }}"
+        data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
+        data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"
+        data-unkernel-url="{{ program_code.unkernel_module_url() }}"
+        data-c-image-url="{{ program_code.c_image_url() }}"
+        data-no-jspi-message="{{ program_code.NO_JSPI_TAKE_MESSAGE }}"></script>
+{% endif %}
 <script>
 let currentQuestionIndex = 0;
 let totalQuestions = {{ questions|length }};
@@ -286,7 +327,16 @@ function currentAnswer(questionId) {
     return studentAnswers[String(questionId)];
 }
 
+function isProgramQuestion(questionId) {
+    return Boolean(window.ProgramCodeTake && document.querySelector('[data-program-code][data-question-id="' + questionId + '"]'));
+}
+
+// A 程式題 counts as answered only when it has a Judging (VC-187).
 function isQuestionAnswered(questionId) {
+    if (isProgramQuestion(questionId)) {
+        const answer = ProgramCodeTake.answer(questionId);
+        return Boolean(answer && answer.judged);
+    }
     const answer = currentAnswer(questionId);
     if (answer === undefined || answer === null || answer === '') {
         return false;
@@ -314,6 +364,12 @@ function updateReviewFlagButtons() {
 }
 
 // ---- Question pad: 已作答 (done), 稍後再看 (flag), 目前這題 (now), 未作答 (no class) ----
+// A 程式題 also has 未評分 (pc-unjudged), 已修改 (pc-modified) and 評分中 (pc-judging).
+const PROGRAM_PAD = {
+    unjudged: { cls: 'pc-unjudged', text: '未評分' },
+    modified: { cls: 'pc-modified', text: '已修改' },
+    judging: { cls: 'pc-judging', text: '評分中' },
+};
 
 function renderQuestionPad() {
     const pad = document.getElementById('question-pad');
@@ -333,8 +389,11 @@ function renderQuestionPad() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = String(i + 1);
-        btn.className = [answered && 'done', flagged && 'flag', isCurrent && 'now'].filter(Boolean).join(' ');
-        btn.setAttribute('aria-label', '第 ' + (i + 1) + ' 題，' + (answered ? '已作答' : '未作答') + (flagged ? '，稍後再看' : ''));
+        const program = isProgramQuestion(qid) ? PROGRAM_PAD[ProgramCodeTake.state(qid)] : null;
+        btn.className = [answered && !program && 'done', program && program.cls, flagged && 'flag', isCurrent && 'now'].filter(Boolean).join(' ');
+        const stateText = program ? program.text : (answered ? '已作答' : '未作答');
+        btn.setAttribute('aria-label', '第 ' + (i + 1) + ' 題，' + stateText + (flagged ? '，稍後再看' : ''));
+        if (program) btn.title = program.text;
         if (isCurrent) {
             btn.setAttribute('aria-current', 'step');
         }
@@ -564,6 +623,7 @@ function showQuestion(index) {
 
         initializeParsons(questions[index]);
         initializeDropdownFill(questions[index]);
+        initializeProgramCode(questions[index]);
 
         if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
             MathJax.typesetPromise([questions[index]]).catch((err) => console.log('MathJax typeset error:', err));
@@ -653,6 +713,37 @@ function initializeDropdownFill(questionElement) {
     });
 }
 
+// ---- 程式題 (ProgramCodeTake): the editor, 「執行」 and 「自訂輸入」 ----
+// The first show of a 程式題 loads its editor and starts the runtime of its language (prepare()).
+if (window.ProgramCodeTake) {
+    ProgramCodeTake.onChange(function() { renderQuestionPad(); });
+}
+
+// The hand-in confirm box of the 程式題: { block, notes } (VC-187).
+function programHandInCheck() {
+    const questions = [];
+    for (let i = 0; i < totalQuestions; i++) {
+        const qid = questionIdAtIndex(i);
+        if (isProgramQuestion(qid)) questions.push({ number: i + 1, id: qid });
+    }
+    return questions.length ? ProgramCodeTake.handInCheck(questions) : { block: null, notes: [] };
+}
+
+function initializeProgramCode(questionElement) {
+    const root = questionElement.querySelector('[data-program-code]');
+    if (!root || !window.ProgramCodeTake) return;
+    ProgramCodeTake.mount(root);
+}
+
+// Each 程式題 hands in its language, its last finished Judging (or null) and the code in the editor (VC-186).
+// A question that was never shown sends null: the server stores it with no Judging.
+function collectProgramAnswers() {
+    document.querySelectorAll('[data-program-code]').forEach(root => {
+        const questionId = root.dataset.questionId;
+        studentAnswers[questionId] = window.ProgramCodeTake ? ProgramCodeTake.answer(questionId) : null;
+    });
+}
+
 // Text fields and drop-down lists
 function collectTextAnswers() {
     document.querySelectorAll('input[id^="answer-"]').forEach(input => {
@@ -673,10 +764,24 @@ async function submitQuiz(options) {
     if (quizSubmitted) {
         return;
     }
+    // The stored 程式題 entries (localStorage) are read when the page opens; this takes a few ms.
+    if (window.ProgramCodeTake) {
+        await ProgramCodeTake.ready();
+        if (quizSubmitted) {
+            return;
+        }
+    }
+    // A Time-up Hand-in does not ask: it hands in at once with the last finished Judging of each 程式題.
     if (!skipConfirm) {
+        const program = programHandInCheck();
+        if (program.block) {
+            await UI.tell(program.block, { title: '交卷' });
+            return;
+        }
         const unanswered = Array.from({ length: totalQuestions }, (_, i) => questionIdAtIndex(i))
             .filter(qid => !isQuestionAnswered(qid)).length;
-        const message = (unanswered ? `還有 ${unanswered} 題沒有作答。` : '') + '確定要交卷嗎？交卷後不能修改。';
+        const message = (unanswered ? `還有 ${unanswered} 題沒有作答。` : '')
+            + (program.notes.length ? '\n' + program.notes.join('\n') + '\n' : '') + '確定要交卷嗎？交卷後不能修改。';
         const ok = await UI.ask(message, { title: '交卷', okText: '交卷' });
         // The Time-up Hand-in may have run while the question was open.
         if (!ok || quizSubmitted) {
@@ -687,6 +792,7 @@ async function submitQuiz(options) {
     quizSubmitted = true;
     stopCountdown();
     collectTextAnswers();
+    collectProgramAnswers();
 
     const payload = {
         student_name: document.getElementById('student-name').value.trim(),
@@ -709,6 +815,7 @@ async function submitQuiz(options) {
         if (response.ok) {
             clearTakeStart();
             clearReviewFlags();
+            if (window.ProgramCodeTake) ProgramCodeTake.clearStored();
             if (window.StudentHub) StudentHub.markDone(studentCode, quizBankId, result.percentage, result.result_url);
             if (timeUpReason === SESSION_ENDED) {
                 await UI.tell('課堂已結束，已自動交卷。按「查看成績單」看結果和正確答案。', { title: '課堂已結束', okText: '查看成績單' });
