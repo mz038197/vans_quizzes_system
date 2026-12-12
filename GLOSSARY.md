@@ -32,6 +32,10 @@ _Avoid_: Test data, testcase, 範例 (as the concept name)
 The result of one Test Case after one run of a student's 程式題 program. It is one of: 通過 (correct), 答案錯誤 (wrong-answer), 逾時 (timelimit), 執行錯誤 (run-error), 輸出超過上限 (output-limit), 編譯錯誤 (compiler-error).
 _Avoid_: Result, status, 狀態 (as the concept name)
 
+**Judging** (評分):
+One run of all the Test Cases of a 程式題 (`program_code`) that the student starts during a Take, which gives a Verdict for each Test Case. Only the last Judging of a question in a Take counts for the score. A run of only the public Test Cases is not a Judging and does not count.
+_Avoid_: Submit (too close to Submission), 提交, Run (as a noun)
+
 **Take**:
 One in-progress answering of a Quiz Bank in one Class Session, from the moment the student can answer on screen until hand-in. The Time Limit countdown starts at the beginning of a Take; continuity across refresh is kept in the student's browser only (clearing site data may start a fresh countdown). Each Take has a Take Order fixed when the Take begins.
 _Avoid_: Attempt, session (for the answering period), exam sitting
