@@ -277,3 +277,11 @@ def test_a_draft_source_that_differs_from_the_judged_source_is_stored(client):
                                          'draft_source': SOURCE + '# later\n'})
 
     assert _stored_answer(submission, take)['draft_source'] == SOURCE + '# later\n'
+
+
+def test_the_take_page_loads_the_judging_module(client):
+    take = _take()
+
+    page = client.get(f"/quiz/{take['code']}?bank={take['bank_id']}").get_data(as_text=True)
+
+    assert 'data-judging-url="/static/js/runner/judging.mjs"' in page

@@ -30,6 +30,12 @@
 .pc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 .pc-actions .btn[hidden] { display: none; }
 .pc-results:empty { display: none; }
+/* 送出評分 (VC-186): the last Judging in its own block; the editor is read-only while it runs. */
+.pc-judging { border: 1px solid var(--border-strong); border-radius: var(--r-sm); padding: var(--s1); display: grid; gap: var(--s1); }
+.pc-judging-h { margin: 0; font-size: var(--fs-sm); }
+.pc-judging-stale .pc-judging-h { color: var(--warning); }
+.pc-is-judging .pc-editor { opacity: .75; }
+.pc-judging[hidden] { display: none; }
 
 /* Test Case rows: the take page and the result page (VC-188) use these classes */
 .pc-cases { display: grid; gap: var(--s0); }

@@ -1,8 +1,16 @@
-// 程式題 (program_code) on the take page (VC-185): the CodeMirror 6 editor, 「執行」 and 「自訂輸入」.
+// 程式題 (program_code) on the take page (VC-185, VC-186): the CodeMirror 6 editor, 「執行」, 「自訂輸入」 and
+// 「送出評分」 (a Judging).
 //   ProgramCodeTake.mount(root)     root is the .pc-take element of one question. It is safe to call again.
 //   ProgramCodeTake.source(id)      the code in the editor of question id, or null before its first show.
+//   ProgramCodeTake.answer(id)      the hand-in answer { language, judged, draft_source } of question id (judged is
+//                                   the last finished Judging or null), or null before its first show.
+//   ProgramCodeTake.isJudging(id)   true while a Judging of question id runs.
 // root carries data-program-code (language, starter, time_limit_ms, salt) and data-tests-url (the Test Case API).
-// The script tag carries data-codemirror-url, data-case-rows-url, data-runner-url and data-pyodide-index-url.
+// The script tag carries data-codemirror-url, data-case-rows-url, data-judging-url, data-runner-url and
+// data-pyodide-index-url.
+//
+// A Judging runs all Test Cases and cannot be stopped. During it the editor is read-only and the buttons are off.
+// It keeps going when the student goes to another question (the card is only hidden).
 //
 // The editor works at once. The first show of a question also starts the runtime of its language (prepare()) and
 // gets its Test Cases; the runner of the page downloads a runtime only once. A press of 「執行」 before the runtime
@@ -12,6 +20,7 @@
     const script = document.currentScript;
     const CODEMIRROR_URL = script.dataset.codemirrorUrl;
     const CASE_ROWS_URL = script.dataset.caseRowsUrl;
+    const JUDGING_URL = script.dataset.judgingUrl;
     const RUNNER_URL = script.dataset.runnerUrl;
     const PYODIDE_INDEX_URL = script.dataset.pyodideIndexUrl;
     const PHONE = window.matchMedia('(max-width: 760px)');
@@ -36,10 +45,12 @@
     let libs = null;
     function loadLibs() {
         if (!libs) {
-            libs = Promise.all([import(RUNNER_URL), import(CASE_ROWS_URL)]).then(([runnerLib, rowsLib]) => ({
-                runner: runnerLib.getRunner({ pyodideIndexURL: PYODIDE_INDEX_URL }),
-                rows: rowsLib,
-            }));
+            libs = Promise.all([import(RUNNER_URL), import(CASE_ROWS_URL), import(JUDGING_URL)])
+                .then(([runnerLib, rowsLib, judgingLib]) => ({
+                    runner: runnerLib.getRunner({ pyodideIndexURL: PYODIDE_INDEX_URL }),
+                    rows: rowsLib,
+                    judging: judgingLib,
+                }));
             libs.catch(() => { libs = null; });
         }
         return libs;
@@ -104,6 +115,16 @@
         return widget ? widget.source() : null;
     }
 
+    function answer(questionId) {
+        const widget = widgets.get(String(questionId));
+        return widget ? widget.answer() : null;
+    }
+
+    function isJudging(questionId) {
+        const widget = widgets.get(String(questionId));
+        return widget ? widget.isJudging() : false;
+    }
+
     function createWidget(root) {
         const data = JSON.parse(root.dataset.programCode);
         const language = data.language;
@@ -111,6 +132,8 @@
         const runtime = runtimeOf(language);
         let controller = null;   // the AbortController of the run of this question
         let waiting = null;      // a token while a press waits for the runtime (「等待執行環境…」)
+        let judging = false;     // true while a Judging runs (it cannot be stopped)
+        let lastJudging = null;  // the last finished Judging: { judged, passed, total, at }
 
         // -- DOM --
         const work = el('div', 'pc-work');
@@ -131,16 +154,25 @@
         fallback.value = data.starter || '';
         fallback.spellcheck = false;
         fallback.setAttribute('aria-label', '程式碼');
+        fallback.addEventListener('input', () => showJudgingTitle());
         editorBox.appendChild(fallback);
         let editor = null;
 
         const actions = el('div', 'pc-actions');
         const runButton = button('btn btn-primary', '執行');
+        const judgeButton = button('btn', '送出評分');
         const stopButton = button('btn', '停止');
         stopButton.hidden = true;
         const runStatus = el('span', 'pc-run-status muted small');
         runStatus.setAttribute('aria-live', 'polite');
-        actions.append(runButton, stopButton, runStatus);
+        actions.append(runButton, judgeButton, stopButton, runStatus);
+
+        // The result of the last Judging, in its own block (not mixed with the result of 「執行」).
+        const judgingBox = el('section', 'pc-judging');
+        judgingBox.hidden = true;
+        const judgingHead = el('h4', 'pc-judging-h');
+        const judgingBody = el('div', 'pc-judging-body');
+        judgingBox.append(judgingHead, judgingBody);
 
         const results = el('div', 'pc-results');
 
@@ -154,7 +186,7 @@
         const customOut = el('div', 'pc-custom-out');
         custom.append(customInput, customButton, customOut);
 
-        work.append(bar, editorBox, actions, results, custom);
+        work.append(bar, editorBox, actions, judgingBox, results, custom);
         root.appendChild(work);
 
         function currentSource() {
@@ -165,7 +197,8 @@
             const text = fallback.value;
             const hadFocus = document.activeElement === fallback;
             fallback.remove();
-            editor = createCodeEditor(editorBox, { language, doc: text });
+            editor = createCodeEditor(editorBox, { language, doc: text, onChange: () => showJudgingTitle() });
+            if (judging) editor.setReadOnly(true);
             if (hadFocus) editor.focus();
         }).catch(() => { /* the text area stays */ });
 
@@ -183,6 +216,7 @@
                 setRunning(false);
                 runStatus.textContent = '';
             }
+            if (state === 'failed' && judging) runStatus.textContent = '執行環境下載失敗，請按「重試」再送出評分';
         }
         runtime.listeners.add(showRuntime);
         retry.addEventListener('click', () => {
@@ -209,8 +243,21 @@
 
         function setRunning(on) {
             runButton.disabled = on;
+            judgeButton.disabled = on;
             customButton.disabled = on;
             stopButton.hidden = !on;
+        }
+
+        // A Judging: no 停止, the editor is read-only and every button is off.
+        function setJudging(on) {
+            judging = on;
+            runButton.disabled = on;
+            judgeButton.disabled = on;
+            customButton.disabled = on;
+            stopButton.hidden = true;
+            if (editor) editor.setReadOnly(on);
+            fallback.readOnly = on;
+            root.classList.toggle('pc-is-judging', on);
         }
 
         async function start(kind) {
@@ -273,6 +320,66 @@
             runStatus.textContent = '';
             showCustom(result);
         }
+
+        // 「送出評分」: all Test Cases. Public ones are compared by judge(), hidden ones by their digest.
+        async function startJudging() {
+            if (controller || waiting || judging) return;
+            setJudging(true);
+            runStatus.textContent = '';
+            try {
+                if (runtime.state !== 'ready') {
+                    runStatus.textContent = '等待執行環境…';
+                    await prepareRuntime(language);
+                }
+                runStatus.textContent = '正在取得測資…';
+                const tests = await (testsPromise = testsPromise || fetchTests());
+                const { runner, judging: lib } = await loadLibs();
+                const code = currentSource();
+                const cases = lib.allCases(tests);
+                runStatus.textContent = '等待另一個程式執行完…';
+                const result = await exclusive(() => {
+                    runStatus.textContent = `正在評分：第 0 / ${cases.length} 筆`;
+                    return runner.run({
+                        language, source: code, cases, timeLimitMs,
+                        onProgress: ({ done, total }) => { runStatus.textContent = `正在評分：第 ${done} / ${total} 筆`; },
+                    });
+                });
+                const view = await lib.judgingResult(result, tests, { salt: data.salt, source: code, timeLimitMs });
+                // Each Judging replaces the one before.
+                lastJudging = { judged: view.judged, passed: view.passed, total: view.total, at: new Date(), title: lib.judgingTitle };
+                runStatus.textContent = '';
+                showJudging(view);
+            } catch (error) {
+                if (runtime.state !== 'failed') runStatus.textContent = `無法評分：${error && error.message || error}`;
+            } finally {
+                setJudging(false);
+            }
+        }
+
+        function showJudgingTitle() {
+            if (!lastJudging) return;
+            judgingHead.textContent = lastJudging.title({
+                passed: lastJudging.passed, total: lastJudging.total, at: lastJudging.at,
+                modified: currentSource() !== lastJudging.judged.source,
+            });
+            judgingBox.classList.toggle('pc-judging-stale', currentSource() !== lastJudging.judged.source);
+        }
+
+        function showJudging(view) {
+            judgingBox.hidden = false;
+            showJudgingTitle();
+            judgingBody.textContent = '';
+            if (view.compileError != null) {
+                judgingBody.appendChild(el('p', 'pc-problem', '編譯錯誤'));
+                judgingBody.appendChild(el('pre', 'mono pc-stderr', view.compileError));
+                return;
+            }
+            const list = el('div', 'pc-cases');
+            view.rows.forEach((row) => list.appendChild(caseRow(row)));
+            judgingBody.appendChild(list);
+        }
+
+        judgeButton.addEventListener('click', startJudging);
 
         stopButton.addEventListener('click', () => {
             if (waiting) {
@@ -358,8 +465,16 @@
             customOut.appendChild(sides);
         }
 
-        return { source: currentSource };
+        return {
+            source: currentSource,
+            isJudging: () => judging,
+            answer: () => ({
+                language,
+                judged: lastJudging ? lastJudging.judged : null,
+                draft_source: currentSource(),
+            }),
+        };
     }
 
-    window.ProgramCodeTake = { mount, source };
+    window.ProgramCodeTake = { mount, source, answer, isJudging };
 })();

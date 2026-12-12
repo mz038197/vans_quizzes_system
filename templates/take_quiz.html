@@ -188,6 +188,7 @@
 <script src="{{ url_for('static', filename='js/program_code_take.js') }}"
         data-codemirror-url="{{ program_code.codemirror_url() }}"
         data-case-rows-url="{{ url_for('static', filename='js/runner/case_rows.mjs') }}"
+        data-judging-url="{{ url_for('static', filename='js/runner/judging.mjs') }}"
         data-runner-url="{{ url_for('static', filename='js/runner/browser_runner.mjs') }}"
         data-pyodide-index-url="{{ program_code.pyodide_index_url() }}"></script>
 {% endif %}
@@ -690,6 +691,15 @@ function initializeProgramCode(questionElement) {
     ProgramCodeTake.mount(root);
 }
 
+// Each 程式題 hands in its language, its last finished Judging (or null) and the code in the editor (VC-186).
+// A question that was never shown sends null: the server stores it with no Judging.
+function collectProgramAnswers() {
+    document.querySelectorAll('[data-program-code]').forEach(root => {
+        const questionId = root.dataset.questionId;
+        studentAnswers[questionId] = window.ProgramCodeTake ? ProgramCodeTake.answer(questionId) : null;
+    });
+}
+
 // Text fields and drop-down lists
 function collectTextAnswers() {
     document.querySelectorAll('input[id^="answer-"]').forEach(input => {
@@ -724,6 +734,7 @@ async function submitQuiz(options) {
     quizSubmitted = true;
     stopCountdown();
     collectTextAnswers();
+    collectProgramAnswers();
 
     const payload = {
         student_name: document.getElementById('student-name').value.trim(),
