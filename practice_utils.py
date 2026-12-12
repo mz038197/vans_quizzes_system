@@ -3,6 +3,7 @@ import random
 
 import dropdown_fill
 import parsons
+import program_code
 
 
 def get_category_ratios(quiz_bank):
@@ -174,6 +175,11 @@ def _parsons(stored, key):
     return {'parsons': parsons.take_view(stored, key)}
 
 
+def _program_code(stored, key):
+    """The Test Cases are not in the page: the take page gets them from the Test Case API (VC-185)."""
+    return {'program_code': program_code.take_fields(stored)}
+
+
 # The fields of each question type that the take page gets, besides the common fields.
 TAKE_FIELDS = {
     'single_choice': _options,
@@ -181,6 +187,7 @@ TAKE_FIELDS = {
     'dropdown': _options,
     'dropdown_fillblank': _dropdown_fill,
     'parsons': _parsons,
+    'program_code': _program_code,
 }
 
 

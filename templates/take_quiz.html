@@ -139,6 +139,11 @@
 
             {% elif question.question_type == 'parsons' %}
             <div class="pz mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}" data-parsons='{{ question.parsons|tojson }}'></div>
+
+            {% elif question.question_type == 'program_code' %}
+            <div class="pc-take mathjax_ignore tex2jax_ignore" data-question-id="{{ question.id }}"
+                 data-program-code='{{ question.program_code|tojson }}'
+                 data-tests-url="{{ url_for('program_code_tests', code=student_code, question_id=question.id, bank=quiz_bank.id) }}"></div>
             {% endif %}
 
             <div class="qz-nav-q">

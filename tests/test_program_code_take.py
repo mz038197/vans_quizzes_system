@@ -1,0 +1,166 @@
+"""HTTP seam: a 程式題 on the take page and its Test Case API (VC-185, ADR 0017).
+
+The take page gets language, starter, time_limit_ms and salt. The Test Case API gives the public Test Cases with
+their output and the hidden ones with their digest only. Neither ever gives the Reference Solution, the
+explanation or the output of a hidden Test Case.
+"""
+
+import html
+import json
+import re
+
+import app as app_module
+import program_code
+from conftest import make_bank, make_class_session
+
+SOLUTION = 'SECRET_SOLUTION = int(input())\nprint(SECRET_SOLUTION * 2)\n'
+HIDDEN_OUTPUT = 'HIDDEN-OUTPUT-4242'
+WHY = 'SECRET-WHY-explanation'
+DATA = {
+    'language': 'python',
+    'starter': 'n = int(input())\n',
+    'reference_solution': SOLUTION,
+    'time_limit_ms': 3000,
+    'tests': [
+        {'input': '3\n', 'output': '6\n', 'hidden': False},
+        {'input': '2121\n', 'output': HIDDEN_OUTPUT + '\n', 'hidden': True},
+    ],
+    'explanation': WHY,
+}
+
+
+def _add_question(bank_id, data=DATA, title='PC', order_index=0):
+    with app_module.app.app_context():
+        question = app_module.Question(
+            title=title, question_text='把 n 乘以 2', question_type='program_code', points=10,
+            order_index=order_index, quiz_bank_id=bank_id, category='基礎',
+            question_data=json.dumps(program_code.prepare_for_save(data, None)))
+        app_module.db.session.add(question)
+        app_module.db.session.commit()
+        return question.id, question.stored_data()
+
+
+def _fixed_take(**session_kwargs):
+    bank_id = make_bank('Program Bank')
+    question_id, stored = _add_question(bank_id)
+    code = make_class_session({'quiz_bank_id': bank_id}, **session_kwargs)
+    return code, bank_id, question_id, stored
+
+
+def _page(client, url):
+    response = client.get(url)
+    assert response.status_code == 200, response.status_code
+    return response.get_data(as_text=True)
+
+
+def _program_views(page):
+    return [json.loads(html.unescape(raw)) for raw in re.findall(r"data-program-code='([^']*)'", page)]
+
+
+def _tests_url(code, bank_id, question_id):
+    return f'/api/quiz/{code}/questions/{question_id}/tests?bank={bank_id}'
+
+
+def test_take_page_gets_only_language_starter_time_limit_and_salt(client):
+    code, bank_id, question_id, stored = _fixed_take()
+
+    page = _page(client, f'/quiz/{code}?bank={bank_id}')
+
+    views = _program_views(page)
+    assert len(views) == 1
+    view = views[0]
+    assert view['language'] == 'python'
+    assert view['starter'] == 'n = int(input())\n'
+    assert view['time_limit_ms'] == 3000
+    assert view['salt'] == stored['salt']
+    assert set(view) == {'language', 'starter', 'time_limit_ms', 'salt'}
+    assert f'data-tests-url="{_tests_url(code, bank_id, question_id)}"' in html.unescape(page)
+    assert 'SECRET_SOLUTION' not in page
+    assert HIDDEN_OUTPUT not in page
+    assert WHY not in page
+    # The page does not carry the Test Cases: the API gives them.
+    assert '2121' not in page
+
+
+def test_tests_api_gives_public_outputs_and_hidden_digests_only(client):
+    code, bank_id, question_id, stored = _fixed_take()
+
+    response = client.get(_tests_url(code, bank_id, question_id))
+
+    assert response.status_code == 200, response.get_json()
+    body = response.get_data(as_text=True)
+    assert 'SECRET_SOLUTION' not in body
+    assert HIDDEN_OUTPUT not in body
+    assert WHY not in body
+    public, hidden = stored['tests']
+    assert response.get_json()['tests'] == [
+        {'id': public['id'], 'hidden': False, 'input': '3\n', 'output': '6\n'},
+        {'id': hidden['id'], 'hidden': True, 'input': '2121\n',
+         'digest': program_code.digest(stored['salt'], HIDDEN_OUTPUT)},
+    ]
+
+
+def test_tests_api_refuses_a_question_of_another_quiz_bank(client):
+    code, bank_id, _question_id, _stored = _fixed_take()
+    other_question_id, _ = _add_question(make_bank('Other Bank'), title='Other')
+
+    assert client.get(_tests_url(code, bank_id, other_question_id)).status_code == 404
+
+
+def test_tests_api_refuses_a_quiz_bank_that_the_class_session_does_not_offer(client):
+    code, _bank_id, _question_id, _stored = _fixed_take()
+    other_bank_id = make_bank('Other Bank')
+    other_question_id, _ = _add_question(other_bank_id, title='Other')
+
+    assert client.get(_tests_url(code, other_bank_id, other_question_id)).status_code == 404
+
+
+def test_tests_api_refuses_a_question_that_is_not_a_program_question(client):
+    code, bank_id, _question_id, _stored = _fixed_take()
+    with app_module.app.app_context():
+        choice = app_module.Question(title='C', question_text='?', question_type='single_choice', points=1,
+                                     order_index=1, quiz_bank_id=bank_id,
+                                     question_data='{"options": ["A", "B"], "correct_answer": "A"}')
+        app_module.db.session.add(choice)
+        app_module.db.session.commit()
+        choice_id = choice.id
+
+    assert client.get(_tests_url(code, bank_id, choice_id)).status_code == 404
+
+
+def test_tests_api_refuses_before_the_class_session_starts(client):
+    code, bank_id, question_id, _stored = _fixed_take(starts_in=600, ends_in=3600)
+
+    assert client.get(_tests_url(code, bank_id, question_id)).status_code == 403
+
+
+def test_tests_api_refuses_after_the_class_session_ends(client):
+    code, bank_id, question_id, _stored = _fixed_take(starts_in=-3600, ends_in=-600)
+
+    response = client.get(_tests_url(code, bank_id, question_id))
+
+    assert response.status_code == 403
+    assert HIDDEN_OUTPUT not in response.get_data(as_text=True)
+
+
+def test_tests_api_refuses_a_practice_question_that_the_draw_did_not_pick(client):
+    bank_id = make_bank('Practice Bank')
+    with app_module.app.app_context():
+        bank = app_module.db.session.get(app_module.QuizBank, bank_id)
+        bank.quiz_mode = 'practice'
+        bank.session_question_count = 1
+        bank.category_ratios = '{"基礎": 100}'
+        app_module.db.session.commit()
+    first_id, _ = _add_question(bank_id, title='P1')
+    second_id, _ = _add_question(bank_id, title='P2', order_index=1)
+    code = make_class_session({'quiz_bank_id': bank_id})
+
+    assert client.get(_tests_url(code, bank_id, first_id)).status_code == 404  # no draw yet
+    draw = client.post(f'/api/quiz/{code}/draw', json={'student_name': 'Student A'})
+    assert draw.status_code == 200, draw.get_json()
+    page = _page(client, draw.get_json()['redirect'])
+    drawn = int(re.search(r'data-tests-url="/api/quiz/[^/]+/questions/(\d+)/tests', page).group(1))
+    not_drawn = second_id if drawn == first_id else first_id
+
+    assert client.get(_tests_url(code, bank_id, drawn)).status_code == 200
+    assert client.get(_tests_url(code, bank_id, not_drawn)).status_code == 404

@@ -165,6 +165,33 @@ def editor_view(data):
     }
 
 
+def take_fields(data):
+    """What the take page gets of a 程式題 (ADR 0017): no Reference Solution, no Test Case, no explanation."""
+    return {
+        'language': data.get('language'),
+        'starter': data.get('starter') or '',
+        'time_limit_ms': data.get('time_limit_ms', DEFAULT_TIME_LIMIT_MS),
+        'salt': data.get('salt') or '',
+    }
+
+
+def take_tests(data):
+    """The Test Cases for the take page (ADR 0017), in order.
+
+    A public Test Case gives {id, hidden: False, input, output}; a hidden one gives {id, hidden: True, input,
+    digest}. The output of a hidden Test Case never leaves the server.
+    """
+    result = []
+    for test in data.get('tests') or []:
+        if test.get('hidden'):
+            result.append({'id': test.get('id'), 'hidden': True, 'input': test.get('input', ''),
+                           'digest': test.get('digest', '')})
+        else:
+            result.append({'id': test.get('id'), 'hidden': False, 'input': test.get('input', ''),
+                           'output': test.get('output', '')})
+    return result
+
+
 # ---- runtime files (served by this app, not by a CDN; spec VC-178) ----
 
 PYODIDE_VERSION = '314.0.8'
