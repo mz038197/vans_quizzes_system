@@ -62,7 +62,9 @@ PROGRAM_CODE_ENDPOINTS = frozenset({'manage_questions', 'manage_question'})
 PROGRAM_CODE_MAX_BYTES = 16 * 1024 * 1024
 
 
-class QuizRequest(Request):
+class ProgramCodeBodyLimitRequest(Request):
+    """Raises the body limit to PROGRAM_CODE_MAX_BYTES for the PROGRAM_CODE_ENDPOINTS (程式題 save)."""
+
     @property
     def max_content_length(self):
         if self.endpoint in PROGRAM_CODE_ENDPOINTS and self.method in ('POST', 'PUT'):
@@ -71,7 +73,7 @@ class QuizRequest(Request):
 
 
 app = Flask(__name__)
-app.request_class = QuizRequest
+app.request_class = ProgramCodeBodyLimitRequest
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', DEFAULT_SECRET_KEY)
 app.jinja_env.filters['utc8'] = format_wall_clock_utc8
 
@@ -294,7 +296,7 @@ def json_too_large(error):
 
 
 def refuse_large_unless_program_code(question_type):
-    """Over MAX_CONTENT_LENGTH is for a 程式題 only (QuizRequest let it in)."""
+    """Over MAX_CONTENT_LENGTH is for a 程式題 only (ProgramCodeBodyLimitRequest let it in)."""
     if question_type != 'program_code' and len(request.get_data(cache=True)) > app.config['MAX_CONTENT_LENGTH']:
         raise RequestEntityTooLarge()
 

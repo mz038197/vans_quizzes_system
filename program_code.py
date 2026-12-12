@@ -85,15 +85,15 @@ def prepare_for_save(new_data, stored_data):
     stored_data = stored_data if isinstance(stored_data, dict) else {}
     salt = stored_data.get('salt') if isinstance(stored_data.get('salt'), str) and stored_data.get('salt') else None
     salt = salt or secrets.token_hex(16)
-    free_ids = {test.get('id') for test in stored_data.get('tests') or [] if isinstance(test, dict)}
-    free_ids.discard(None)
+    unclaimed_stored_ids = {test.get('id') for test in stored_data.get('tests') or [] if isinstance(test, dict)}
+    unclaimed_stored_ids.discard(None)
     tests = []
     for test in new_data['tests']:
         test_id = test.get('id')
-        if test_id in free_ids:
-            free_ids.discard(test_id)
+        if test_id in unclaimed_stored_ids:
+            unclaimed_stored_ids.discard(test_id)
         else:
-            test_id = _new_test_id({t['id'] for t in tests} | free_ids)
+            test_id = _new_test_id({t['id'] for t in tests} | unclaimed_stored_ids)
         tests.append({'id': test_id, 'input': test['input'], 'output': test['output'],
                       'hidden': bool(test.get('hidden', False)), 'digest': digest(salt, test['output'])})
     data = {
