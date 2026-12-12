@@ -1947,6 +1947,14 @@ def view_submission_as_teacher(quiz_bank_id, submission_id):
     submission = Submission.query.filter_by(id=submission_id, quiz_bank_id=quiz_bank.id).first_or_404()
     return render_submission_result(submission, teacher_view=True)
 
+def is_answer_correct(question, user_answer):
+    """答對 on the result page and the 成績 page. A 程式題 is right only when every stored Test Case passed
+    (部分通過 is wrong); another type is right when it scores (points=1, so a 0-point question still counts)."""
+    if question.question_type == 'program_code':
+        return program_code.is_fully_correct(user_answer)
+    return grade_question(question, user_answer, points=1) > 0
+
+
 def render_submission_result(submission, teacher_view=False):
     if submission.session_question_ids:
         question_ids = json.loads(submission.session_question_ids)
@@ -1964,11 +1972,7 @@ def render_submission_result(submission, teacher_view=False):
         # Use explicit None check so a legitimate 0 total is preserved.
         snap_total = submission.total_points if submission.total_points is not None else 100
     question_points = effective_points_map(questions, snap_mode, snap_total)
-    # Right or wrong comes from the same judgement as the score (points=1 so a 0-point question still counts).
-    correct_ids = {
-        q.id for q in questions
-        if grade_question(q, student_answers.get(str(q.id)), points=1) > 0
-    }
+    correct_ids = {q.id for q in questions if is_answer_correct(q, student_answers.get(str(q.id)))}
     return render_template(
         'result.html',
         submission=submission,
@@ -2095,7 +2099,7 @@ def quiz_bank_grades(quiz_bank, class_session=None, query=''):
         for qid in take_order:
             question = by_id.get(qid)
             if question is not None:  # same judgement as the result page (render_submission_result)
-                judgements.append((qid, grade_question(question, answers.get(str(qid)), points=1) > 0))
+                judgements.append((qid, is_answer_correct(question, answers.get(str(qid)))))
     missed = grade_stats.most_missed(judgements)
     for row in missed:
         question = by_id[row['question_id']]

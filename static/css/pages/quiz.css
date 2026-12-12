@@ -165,10 +165,12 @@
 .qz-rv[hidden] { display: none; }
 .qz-rv.ok { --sc: var(--success); }
 .qz-rv.bad { --sc: var(--danger); }
+.qz-rv.part { --sc: var(--warning); }  /* 程式題 部分通過 (VC-188) */
 .qz-rv-h { display: flex; gap: var(--s1); align-items: center; flex-wrap: wrap; margin-bottom: var(--s1); font-size: var(--fs-sm); color: var(--muted); }
 .qz-rv-h .st { margin-left: auto; font-weight: 600; }
 .qz-rv.ok .st { color: var(--success); }
 .qz-rv.bad .st { color: var(--danger); }
+.qz-rv.part .st { color: var(--warning); }
 .qz-flagpill { color: var(--warning); background: var(--warning-soft); border-radius: var(--r-sm); padding: 1px var(--s1); font-size: var(--fs-xs); }
 .qz-rv .q { font-family: var(--mono); font-weight: 500; margin-bottom: var(--s1); white-space: pre-wrap; overflow-x: auto; }
 .qz-ro {
