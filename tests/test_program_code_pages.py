@@ -226,6 +226,8 @@ def test_the_pdf_prints_the_statement_language_and_public_tests_only(auth_client
 
     assert '把 n 乘以 2' in page and 'Python' in page
     assert 'PUBLIC_IN_1' in page and 'PUBLIC_OUT_1' in page and 'PUBLIC_IN_2 &lt; 3' in page
+    assert '公開測資 1' in page and '公開測資 2' in page
+    assert '範例' not in page   # GLOSSARY: Test Case, not 範例
     for secret in ('HIDDEN_IN', 'HIDDEN_OUT', 'REFERENCE_MARK', 'STARTER_MARK'):
         assert secret not in page, secret
 

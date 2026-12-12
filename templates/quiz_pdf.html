@@ -729,7 +729,7 @@
                         <p><strong>語言：</strong>{{ program_code.summary(question.data).language }}</p>
                         {% for test in program_code.public_tests(question.data) %}
                         <div class="program-test">
-                            <strong>範例 {{ loop.index }}</strong>
+                            <strong>公開測資 {{ loop.index }}</strong>
                             <div class="program-io"><span>輸入</span><pre class="code-text">{{ test.input }}</pre></div>
                             <div class="program-io"><span>輸出</span><pre class="code-text">{{ test.output }}</pre></div>
                         </div>
