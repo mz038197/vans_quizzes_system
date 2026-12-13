@@ -157,7 +157,31 @@ node --test "static/js/runner/*.test.mjs"
 - 設置 `FLASK_ENV=production`
 - 使用Gunicorn作為WSGI伺服器
 - 配置反向代理 (如Nginx)
-- 適合部署在Render.com等雲端平台
+- 正式環境在 Render，見下方「正式部署」
+
+### 正式部署
+
+| 項目 | 值 |
+|---|---|
+| 平台 | Render（Web Service） |
+| 服務名稱 | `vans-quizzes-system` |
+| 服務 id | `srv-d33op1umcj7s73ai5eb0` |
+| Render 網址 | `https://vans-quizzes-system.onrender.com` |
+| 正式網址 | `https://quizzes.vanscoding.com`（DNS CNAME 指到 Render 網址） |
+| 啟動命令 | `gunicorn app:app`（`Procfile`） |
+
+- **自動部署**：`main` 有新的 commit 時，Render 自動部署。合併 PR 到 `main` 就是上線。
+- **正式環境必填的環境變數**：
+  - `FLASK_ENV`（值是 `production`）
+  - `SECRET_KEY`
+  - `DATABASE_URL`
+  - `QUIZZES_OAUTH_CLIENT_SECRET`
+  - `ROUTER_SERVICE_CREDENTIAL`
+- 少了 `FLASK_ENV`、`SECRET_KEY`、`QUIZZES_OAUTH_CLIENT_SECRET` 或 `ROUTER_SERVICE_CREDENTIAL` 時，程式拒絕啟動。少了 `DATABASE_URL` 時，程式不能連到資料庫。每個變數的說明見下方「環境變數設定」。
+
+> **注意**：PR 加了新的必填環境變數時，先在 Render 的服務上設定這個變數，再合併 PR。合併會馬上部署；變數沒有設定時，新版本不能啟動。
+
+本 README 不寫任何密鑰的值。密鑰只存在 Render 的環境變數裡。
 
 ### 環境變數設定
 
