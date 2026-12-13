@@ -42,6 +42,8 @@ from teacher_auth import (
     LOGIN_REQUIRED,
     LOGIN_REQUIRED_NOTICE,
     NON_TEACHER_HINT,
+    TEACHER_REVOKED,
+    TEACHER_REVOKED_NOTICE,
     LoginError,
     check_environment,
     configure_teacher_auth,
@@ -797,6 +799,7 @@ def index():
         login_error=LoginError.notice_for(error_code),
         login_error_hint=NON_TEACHER_HINT if error_code == LoginError.LOGIN_FAILED.value else None,
         login_required=LOGIN_REQUIRED_NOTICE if request.args.get('notice') == LOGIN_REQUIRED else None,
+        teacher_revoked=TEACHER_REVOKED_NOTICE if request.args.get('notice') == TEACHER_REVOKED else None,
         login_url=teacher_login_url(request.args.get('next')),
     )
 

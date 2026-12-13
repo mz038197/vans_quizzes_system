@@ -167,6 +167,7 @@ node --test "static/js/runner/*.test.mjs"
 | `SECRET_KEY` | 正式環境必填 | 至少 32 個字元的隨機值。它簽章教師 cookie；太短或用預設值時，正式環境會拒絕啟動。 |
 | `DATABASE_URL` | 正式環境必填 | PostgreSQL 連線字串 |
 | `QUIZZES_OAUTH_CLIENT_SECRET` | 正式環境必填 | router 上 `quizzes` OAuth Client 的 secret。router 只存它的 SHA-256。 |
+| `ROUTER_SERVICE_CREDENTIAL` | 正式環境必填 | quizzes 的 Service Credential。它的 SHA-256 加進 router 的 `VCR_SERVICE_TOKENS`。老師的每個請求用它問 router 的 Teacher Classes（`POST /internal/teacher-classes`）。開發環境接真的 router 卻沒設定時，不做這個檢查。 |
 | `ROUTER_URL` | 選填 | 預設 `https://ai.vanscoding.com`。開發環境沒設定時，改用本機的假 router 登入頁。 |
 | `PUBLIC_URL` | 選填 | 預設 `https://quizzes.vanscoding.com`。用來組 callback 網址與檢查 `Origin`。 |
 | `QUIZZES_OAUTH_CLIENT_ID` | 選填 | 預設 `quizzes` |
@@ -175,6 +176,8 @@ node --test "static/js/runner/*.test.mjs"
 ### 教師登入
 
 - 老師在首頁按「用 Google 登入（vcrouter）」，經 router 登入。只有在 router 有 teacher 或 admin 角色的人能登入。
+- 老師 cookie 有效 12 小時。老師的每個頁面和 API 請求，都問 router 的 Teacher Classes 這位老師是否還有效。router 說「有效」的結果保存 60 秒。
+- router 說老師被停用或沒有 teacher 角色時，quizzes 清掉老師 cookie，回到首頁並顯示提示。router 連不上時，quizzes 拒絕這個請求，但不登出老師。
 - 學生不登入。學生用課堂連結 `/quiz/<課堂代碼>` 作答，只能在課堂的時間內作答，交卷後拿到不能猜的成績連結 `/result/<result_token>`（ADR 0008）。
 - 本機開發不必跑 router：沒有設定 `ROUTER_URL` 時，`/auth/login` 會轉到 `/dev/fake-router/authorize`，輸入任意 router 使用者編號即可登入。正式環境沒有這一頁。
 
@@ -186,6 +189,7 @@ node --test "static/js/runner/*.test.mjs"
    - `SECRET_KEY=<至少 32 個字元的隨機值>`
    - `DATABASE_URL=postgresql://...`
    - `QUIZZES_OAUTH_CLIENT_SECRET=<router 上 quizzes client 的 secret>`
+   - `ROUTER_SERVICE_CREDENTIAL=<openssl rand -hex 32 的結果>`。先把它的 SHA-256 加進 router 的 `VCR_SERVICE_TOKENS`，再部署 router。
 4. 設定啟動命令：`gunicorn app:app`
 5. 建立服務並等待部署完成
 
