@@ -173,7 +173,7 @@ def test_production_never_uses_the_fake_router():
     fresh = Flask('production-gateway')
     fresh.config['SECRET_KEY'] = 'x' * 40
     settings = teacher_auth.configure_teacher_auth(
-        fresh, 'production', env={'QUIZZES_OAUTH_CLIENT_SECRET': 's'}
+        fresh, 'production', env={'QUIZZES_OAUTH_CLIENT_SECRET': 's', 'ROUTER_SERVICE_CREDENTIAL': 'c'}
     )
     assert isinstance(settings.gateway, teacher_auth.RouterGateway)
     assert settings.gateway.base_url == teacher_auth.DEFAULT_ROUTER_URL

@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -20,7 +21,7 @@ import urllib.request
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
-from typing import Optional, Protocol
+from typing import Callable, Optional, Protocol
 
 import jwt
 from flask import (
@@ -56,8 +57,11 @@ LOGIN_FAILED_NOTICE = '登入失敗，請再試一次'
 LOGIN_REQUIRED_NOTICE = '請先登入教師後台'
 BAD_ORIGIN_NOTICE = '請求來源不符，已拒絕'
 NON_TEACHER_HINT = '只有教師帳號可以登入後台。'
-# `?notice=` code on the home page: a teacher page was opened without signing in.
+TEACHER_REVOKED_NOTICE = '這個帳號已不是教師或管理員，已登出教師後台'
+# `?notice=` codes on the home page: a teacher page was opened without signing in,
+# or the router said that the signed-in Teacher is no longer a Teacher.
 LOGIN_REQUIRED = 'login_required'
+TEACHER_REVOKED = 'teacher_revoked'
 
 # Salts keep each signed value to its own purpose, so one cannot stand in for another.
 TEACHER_COOKIE_SALT = 'quizzes-teacher-cookie'
@@ -68,6 +72,9 @@ ID_TOKEN_ALGORITHMS = ['RS256', 'ES256']
 CLOCK_LEEWAY_SECONDS = 60
 DISCOVERY_CACHE_SECONDS = 5 * 60
 SAFE_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS'})
+TEACHER_CLASSES_PATH = '/internal/teacher-classes'
+TEACHER_CHECK_KEEP_SECONDS = 60
+TEACHER_CHECK_TIMEOUT_SECONDS = 3.0
 
 
 def default_display_name(user_id: int) -> str:
@@ -317,11 +324,101 @@ class Gateway(Protocol):
     def complete_login(self, code: str, code_verifier: str, redirect_uri: str, nonce: str) -> Teacher: ...
 
 
+class TeacherStatus(Enum):
+    """The router's answer about a signed-in Teacher."""
+
+    ACTIVE = 'active'            # teacher or admin role, and the account is active
+    REVOKED = 'revoked'          # unknown, disabled, or no longer a teacher or admin
+    UNAVAILABLE = 'unavailable'  # the router did not answer, or answered outside the contract
+
+
+class TeacherCheck(Protocol):
+    def check(self, user_id: int) -> TeacherStatus: ...
+
+
+class AcceptAllTeacherCheck:
+    """Development only: the fake router, or a real router with no Service Credential."""
+
+    def check(self, user_id: int) -> TeacherStatus:
+        return TeacherStatus.ACTIVE
+
+
+# (url, JSON body, headers, timeout) -> (HTTP status, body bytes). Raises OSError when unreachable.
+PostJson = Callable[[str, bytes, dict, float], tuple[int, bytes]]
+
+
+def _urllib_post(url: str, body: bytes, headers: dict, timeout: float) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, data=body, headers=headers, method='POST')
+    opener = urllib.request.build_opener(_NoRedirect)  # the request carries the Service Credential
+    try:
+        with opener.open(req, timeout=timeout) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read() or b''
+
+
+class RouterTeacherCheck:
+    """Asks the router's Teacher Classes (router docs/contracts/teacher-classes) with the Service
+    Credential. Keeps an ACTIVE answer for 60 seconds per user id. A refusal or an outage is never
+    kept, and an outage does not make an old ACTIVE answer last longer."""
+
+    def __init__(self, base_url: str, credential: str, *, post: PostJson = _urllib_post,
+                 clock: Callable[[], float] = time.monotonic, timeout: float = TEACHER_CHECK_TIMEOUT_SECONDS):
+        self.url = base_url.rstrip('/') + TEACHER_CLASSES_PATH
+        self._credential = credential
+        self._post = post
+        self._clock = clock
+        self._timeout = timeout
+        self._active_until: dict[int, float] = {}
+        self._lock = threading.Lock()
+
+    def check(self, user_id: int) -> TeacherStatus:
+        now = self._clock()
+        with self._lock:
+            if self._active_until.get(user_id, 0.0) > now:
+                return TeacherStatus.ACTIVE
+        status = self._ask(user_id)
+        with self._lock:
+            self._active_until = {uid: until for uid, until in self._active_until.items() if until > now}
+            if status is TeacherStatus.ACTIVE:
+                self._active_until[user_id] = now + TEACHER_CHECK_KEEP_SECONDS
+            else:
+                self._active_until.pop(user_id, None)
+        return status
+
+    def _ask(self, user_id: int) -> TeacherStatus:
+        headers = {
+            'Authorization': f'Bearer {self._credential}',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+        }
+        body = json.dumps({'user_id': user_id}).encode('utf-8')
+        try:
+            status, answer = self._post(self.url, body, headers, self._timeout)
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            logger.error('teacher-classes failed (%s): %s', self.url, type(error).__name__)
+            return TeacherStatus.UNAVAILABLE
+        if status != 200:  # 401 means that the Service Credential is wrong
+            logger.error('teacher-classes failed (%s): HTTP %s', self.url, status)
+            return TeacherStatus.UNAVAILABLE
+        try:
+            accepted = json.loads(answer).get('accepted')
+        except (ValueError, AttributeError):
+            accepted = None
+        if accepted is True:
+            return TeacherStatus.ACTIVE
+        if accepted is False:
+            return TeacherStatus.REVOKED
+        logger.error('teacher-classes answer does not match the contract (%s)', self.url)
+        return TeacherStatus.UNAVAILABLE
+
+
 @dataclass
 class TeacherAuthSettings:
     gateway: Gateway
     public_url: Optional[str]
     secure_cookies: bool
+    teacher_check: TeacherCheck
 
 
 def check_secret_key(secret_key: Optional[str], environment: str) -> None:
@@ -352,23 +449,35 @@ def configure_teacher_auth(app, environment: Optional[str], env=os.environ) -> T
     router_url = env.get('ROUTER_URL') or ''
     client_id = env.get('QUIZZES_OAUTH_CLIENT_ID') or DEFAULT_CLIENT_ID
     client_secret = env.get('QUIZZES_OAUTH_CLIENT_SECRET') or None
+    service_credential = (env.get('ROUTER_SERVICE_CREDENTIAL') or '').strip() or None
 
+    teacher_check: TeacherCheck
     if is_production:
         if not client_secret:
             raise RuntimeError('QUIZZES_OAUTH_CLIENT_SECRET must be set in production.')
+        if not service_credential:
+            raise RuntimeError('ROUTER_SERVICE_CREDENTIAL must be set in production.')
         gateway = RouterGateway(router_url or DEFAULT_ROUTER_URL, client_id, client_secret)
+        teacher_check = RouterTeacherCheck(router_url or DEFAULT_ROUTER_URL, service_credential)
         public_url = env.get('PUBLIC_URL') or DEFAULT_PUBLIC_URL
     elif router_url:
         gateway = RouterGateway(router_url, client_id, client_secret)
+        if service_credential:
+            teacher_check = RouterTeacherCheck(router_url, service_credential)
+        else:
+            logger.warning('ROUTER_SERVICE_CREDENTIAL is not set: Teacher requests skip the Teacher Classes check.')
+            teacher_check = AcceptAllTeacherCheck()
         public_url = env.get('PUBLIC_URL') or None
     else:
         gateway = FakeRouterGateway(app.config['SECRET_KEY'])
+        teacher_check = AcceptAllTeacherCheck()
         public_url = env.get('PUBLIC_URL') or None
 
     settings = TeacherAuthSettings(
         gateway=gateway,
         public_url=public_url.rstrip('/') if public_url else None,
         secure_cookies=is_production,
+        teacher_check=teacher_check,
     )
     app.extensions['teacher_auth'] = settings
     app.config.update(
@@ -436,16 +545,35 @@ def current_teacher() -> Optional[Teacher]:
 
 
 def teacher_required(view):
-    """Pages and APIs for a signed-in Teacher. A write must come from this site's own origin."""
+    """Pages and APIs for a signed-in Teacher. A write must come from this site's own origin.
+    The router must still say that the Teacher is active: a refusal signs the Teacher out, and
+    an outage refuses the request but keeps the Teacher cookie."""
 
     @wraps(view)
     def wrapper(*args, **kwargs):
         if request.method not in SAFE_METHODS and not origin_is_own():
             return refuse_bad_origin()
-        if current_teacher() is None:
-            if request.path.startswith('/api/'):
+        is_api = request.path.startswith('/api/')
+        next_path = request.full_path.rstrip('?')
+        teacher = current_teacher()
+        if teacher is None:
+            if is_api:
                 return jsonify({'error': LOGIN_REQUIRED_NOTICE}), 401
-            return redirect(url_for('index', notice=LOGIN_REQUIRED, next=request.full_path.rstrip('?')))
+            return redirect(url_for('index', notice=LOGIN_REQUIRED, next=next_path))
+        status = _settings().teacher_check.check(teacher.user_id)
+        if status is TeacherStatus.REVOKED:
+            if is_api:
+                response = jsonify({'error': TEACHER_REVOKED_NOTICE})
+                response.status_code = 403
+            else:
+                response = redirect(url_for('index', notice=TEACHER_REVOKED))
+            response.delete_cookie(TEACHER_COOKIE, path='/')
+            g.teacher = None
+            return response
+        if status is TeacherStatus.UNAVAILABLE:
+            if is_api:
+                return jsonify({'error': ROUTER_UNAVAILABLE_NOTICE}), 503
+            return redirect(url_for('index', error=LoginError.ROUTER_UNAVAILABLE.value, next=next_path))
         return view(*args, **kwargs)
 
     return wrapper

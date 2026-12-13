@@ -18,6 +18,11 @@
     <span>{{ login_error }}。{% if login_error_hint %}{{ login_error_hint }}{% endif %}</span>
     <a href="{{ login_url }}">重新登入 →</a>
 </div>
+{% elif teacher_revoked and not current_teacher %}
+<div class="note note-danger lp-banner" role="alert">
+    <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+    <span>{{ teacher_revoked }}。</span>
+</div>
 {% elif login_required and not current_teacher %}
 <div class="note lp-banner" role="status">
     <i class="fas fa-info-circle" aria-hidden="true"></i>
