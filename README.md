@@ -157,7 +157,37 @@ node --test "static/js/runner/*.test.mjs"
 - 設置 `FLASK_ENV=production`
 - 使用Gunicorn作為WSGI伺服器
 - 配置反向代理 (如Nginx)
-- 適合部署在Render.com等雲端平台
+- 部署在 Render，見下方「正式部署」
+
+### 正式部署
+
+| 項目 | 值 |
+|---|---|
+| 平台 | Render（Web Service） |
+| 服務名稱 | `vans_quizzes_system` |
+| 服務 id | `srv-d33op1umcj7s73ai5eb0` |
+| Render 網址 | `https://vans-quizzes-system.onrender.com` |
+| 正式網址 | `https://quizzes.vanscoding.com`（DNS CNAME 指到 Render 網址） |
+| 啟動命令 | `gunicorn app:app`（`Procfile`） |
+
+- **自動部署**：`main` 有新的 commit 時，Render 自動部署。合併 PR 到 `main` 就是上線。
+- **正式環境必填的環境變數**：
+  - `FLASK_ENV`（值是 `production`）
+  - `SECRET_KEY`
+  - `DATABASE_URL`
+  - `QUIZZES_OAUTH_CLIENT_SECRET`
+  - `ROUTER_SERVICE_CREDENTIAL`
+- 少了任何一個必填變數，程式在啟動時就停止。每個變數的說明見下方「環境變數設定」。
+
+> **注意**：合併到 `main` 會馬上部署。新的必填變數沒有設定時，新版本不能啟動。
+
+PR 加了新的必填環境變數時，做這些步驟：
+
+1. 在 Render 的服務上設定這個變數。
+2. 把這個變數加到上面的必填清單和下方的「環境變數設定」。
+3. 合併 PR。
+
+本 README 不寫任何 secret 的值。secret 只存在 Render 的環境變數裡。
 
 ### 環境變數設定
 
@@ -182,6 +212,9 @@ node --test "static/js/runner/*.test.mjs"
 - 本機開發不必跑 router：沒有設定 `ROUTER_URL` 時，`/auth/login` 會轉到 `/dev/fake-router/authorize`，輸入任意 router 使用者編號即可登入。正式環境沒有這一頁。
 
 ### Render.com部署指南
+
+這是建立新服務的步驟。目前的正式服務見上方「正式部署」。
+
 1. 在Render.com建立新的Web Service
 2. 連接到您的GitHub倉庫
 3. 設定環境變數：
