@@ -164,7 +164,7 @@ node --test "static/js/runner/*.test.mjs"
 | 項目 | 值 |
 |---|---|
 | 平台 | Render（Web Service） |
-| 服務名稱 | `vans-quizzes-system` |
+| 服務名稱 | `vans_quizzes_system` |
 | 服務 id | `srv-d33op1umcj7s73ai5eb0` |
 | Render 網址 | `https://vans-quizzes-system.onrender.com` |
 | 正式網址 | `https://quizzes.vanscoding.com`（DNS CNAME 指到 Render 網址） |
