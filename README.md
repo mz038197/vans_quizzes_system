@@ -157,7 +157,7 @@ node --test "static/js/runner/*.test.mjs"
 - 設置 `FLASK_ENV=production`
 - 使用Gunicorn作為WSGI伺服器
 - 配置反向代理 (如Nginx)
-- 正式環境在 Render，見下方「正式部署」
+- 部署在 Render，見下方「正式部署」
 
 ### 正式部署
 
@@ -177,11 +177,17 @@ node --test "static/js/runner/*.test.mjs"
   - `DATABASE_URL`
   - `QUIZZES_OAUTH_CLIENT_SECRET`
   - `ROUTER_SERVICE_CREDENTIAL`
-- 少了 `FLASK_ENV`、`SECRET_KEY`、`QUIZZES_OAUTH_CLIENT_SECRET` 或 `ROUTER_SERVICE_CREDENTIAL` 時，程式拒絕啟動。少了 `DATABASE_URL` 時，程式不能連到資料庫。每個變數的說明見下方「環境變數設定」。
+- 少了任何一個必填變數，程式在啟動時就停止。每個變數的說明見下方「環境變數設定」。
 
-> **注意**：PR 加了新的必填環境變數時，先在 Render 的服務上設定這個變數，再合併 PR。合併會馬上部署；變數沒有設定時，新版本不能啟動。
+> **注意**：合併到 `main` 會馬上部署。新的必填變數沒有設定時，新版本不能啟動。
 
-本 README 不寫任何密鑰的值。密鑰只存在 Render 的環境變數裡。
+PR 加了新的必填環境變數時，做這些步驟：
+
+1. 在 Render 的服務上設定這個變數。
+2. 把這個變數加到上面的必填清單和下方的「環境變數設定」。
+3. 合併 PR。
+
+本 README 不寫任何 secret 的值。secret 只存在 Render 的環境變數裡。
 
 ### 環境變數設定
 
@@ -206,6 +212,9 @@ node --test "static/js/runner/*.test.mjs"
 - 本機開發不必跑 router：沒有設定 `ROUTER_URL` 時，`/auth/login` 會轉到 `/dev/fake-router/authorize`，輸入任意 router 使用者編號即可登入。正式環境沒有這一頁。
 
 ### Render.com部署指南
+
+這是建立新服務的步驟。目前的正式服務見上方「正式部署」。
+
 1. 在Render.com建立新的Web Service
 2. 連接到您的GitHub倉庫
 3. 設定環境變數：
