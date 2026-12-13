@@ -236,3 +236,14 @@ def test_development_with_a_real_router_asks_it_when_a_credential_is_set():
         _fresh_app(), 'development',
         env={'ROUTER_URL': 'http://localhost:8000', 'ROUTER_SERVICE_CREDENTIAL': 'c'})
     assert settings.teacher_check.url == 'http://localhost:8000/internal/teacher-classes'
+
+
+def test_development_with_a_real_router_and_no_credential_skips_the_check():
+    settings = teacher_auth.configure_teacher_auth(
+        _fresh_app(), 'development', env={'ROUTER_URL': 'http://localhost:8000'})
+    assert isinstance(settings.teacher_check, teacher_auth.AcceptAllTeacherCheck)
+
+
+def test_router_check_reads_a_broken_answer_as_unavailable():
+    import http.client
+    assert _router_check(FakeRouter(http.client.IncompleteRead(b''))).check(42) is TeacherStatus.UNAVAILABLE

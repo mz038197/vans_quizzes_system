@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -144,7 +145,8 @@ def teacher_from_id_token(claims: dict) -> Teacher:
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """The token request carries the client secret, so it must never follow a redirect."""
+    """The token request carries the client secret, and the Teacher Classes request carries the
+    Service Credential, so neither may follow a redirect."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -333,6 +335,8 @@ class TeacherStatus(Enum):
 
 
 class TeacherCheck(Protocol):
+    """What `teacher_required` needs from the router: RouterTeacherCheck, or AcceptAllTeacherCheck in development."""
+
     def check(self, user_id: int) -> TeacherStatus: ...
 
 
@@ -395,7 +399,7 @@ class RouterTeacherCheck:
         body = json.dumps({'user_id': user_id}).encode('utf-8')
         try:
             status, answer = self._post(self.url, body, headers, self._timeout)
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as error:
             logger.error('teacher-classes failed (%s): %s', self.url, type(error).__name__)
             return TeacherStatus.UNAVAILABLE
         if status != 200:  # 401 means that the Service Credential is wrong
@@ -457,8 +461,9 @@ def configure_teacher_auth(app, environment: Optional[str], env=os.environ) -> T
             raise RuntimeError('QUIZZES_OAUTH_CLIENT_SECRET must be set in production.')
         if not service_credential:
             raise RuntimeError('ROUTER_SERVICE_CREDENTIAL must be set in production.')
-        gateway = RouterGateway(router_url or DEFAULT_ROUTER_URL, client_id, client_secret)
-        teacher_check = RouterTeacherCheck(router_url or DEFAULT_ROUTER_URL, service_credential)
+        router_url = router_url or DEFAULT_ROUTER_URL
+        gateway = RouterGateway(router_url, client_id, client_secret)
+        teacher_check = RouterTeacherCheck(router_url, service_credential)
         public_url = env.get('PUBLIC_URL') or DEFAULT_PUBLIC_URL
     elif router_url:
         gateway = RouterGateway(router_url, client_id, client_secret)
@@ -544,6 +549,13 @@ def current_teacher() -> Optional[Teacher]:
     return teacher
 
 
+def sign_out(response):
+    """Clears the Teacher cookie on `response`, and forgets the Teacher for the rest of this request."""
+    response.delete_cookie(TEACHER_COOKIE, path='/')
+    g.teacher = None
+    return response
+
+
 def teacher_required(view):
     """Pages and APIs for a signed-in Teacher. A write must come from this site's own origin.
     The router must still say that the Teacher is active: a refusal signs the Teacher out, and
@@ -567,9 +579,7 @@ def teacher_required(view):
                 response.status_code = 403
             else:
                 response = redirect(url_for('index', notice=TEACHER_REVOKED))
-            response.delete_cookie(TEACHER_COOKIE, path='/')
-            g.teacher = None
-            return response
+            return sign_out(response)
         if status is TeacherStatus.UNAVAILABLE:
             if is_api:
                 return jsonify({'error': ROUTER_UNAVAILABLE_NOTICE}), 503
@@ -674,9 +684,7 @@ def callback():
 def logout():
     if not origin_is_own():
         return refuse_bad_origin()
-    response = redirect(url_for('index'), code=303)
-    response.delete_cookie(TEACHER_COOKIE, path='/')
-    return response
+    return sign_out(redirect(url_for('index'), code=303))
 
 
 @teacher_auth.route('/dev/fake-router/authorize', methods=['GET', 'POST'])
