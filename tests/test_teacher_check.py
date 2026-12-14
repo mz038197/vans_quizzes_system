@@ -1,12 +1,11 @@
 """VC-201: each Teacher request asks the router's Teacher Classes whether the Teacher is still active."""
 import json
-from pathlib import Path
 
 import pytest
 
 import app as app_module
 import teacher_auth
-from conftest import ROUTER_SIGN_IN_ID, TEACHER_ROUTER_ID, sign_in
+from conftest import ROUTER_CONTRACTS, ROUTER_SIGN_IN_ID, TEACHER_ROUTER_ID, sign_in, teacher_cookie_cleared
 from teacher_auth import TeacherStatus
 
 
@@ -31,13 +30,6 @@ def router_says(monkeypatch):
     return install
 
 
-def _teacher_cookie_cleared(response):
-    return any(
-        header.startswith(f'{teacher_auth.TEACHER_COOKIE}=;') and 'Max-Age=0' in header
-        for header in response.headers.getlist('Set-Cookie')
-    )
-
-
 # --- the Teacher pages and APIs ---------------------------------------------
 
 def test_disabled_teacher_on_a_page_is_signed_out(auth_client, router_says):
@@ -45,7 +37,7 @@ def test_disabled_teacher_on_a_page_is_signed_out(auth_client, router_says):
     response = auth_client.get('/teacher-dashboard')
     assert response.status_code == 302
     assert response.headers['Location'].startswith(f'/?notice={teacher_auth.TEACHER_REVOKED}')
-    assert _teacher_cookie_cleared(response)
+    assert teacher_cookie_cleared(response)
     assert stub.asked == [(TEACHER_ROUTER_ID, ROUTER_SIGN_IN_ID)]
 
 
@@ -54,7 +46,7 @@ def test_disabled_teacher_on_an_api_is_403_and_signed_out(auth_client, router_sa
     response = auth_client.get(f"/api/quiz-bank/{auth_client._ids['quiz_bank_id']}/submissions")
     assert response.status_code == 403
     assert response.get_json()['error'] == teacher_auth.TEACHER_REVOKED_NOTICE
-    assert _teacher_cookie_cleared(response)
+    assert teacher_cookie_cleared(response)
 
 
 def test_disabled_teacher_cannot_write(auth_client, router_says):
@@ -71,7 +63,7 @@ def test_ended_router_sign_in_on_a_page_signs_the_teacher_out(auth_client, route
     response = auth_client.get('/teacher-dashboard')
     assert response.status_code == 302
     assert response.headers['Location'].startswith(f'/?notice={teacher_auth.SIGNED_OUT}')
-    assert _teacher_cookie_cleared(response)
+    assert teacher_cookie_cleared(response)
 
 
 def test_ended_router_sign_in_on_an_api_is_401_and_signed_out(auth_client, router_says):
@@ -79,7 +71,7 @@ def test_ended_router_sign_in_on_an_api_is_401_and_signed_out(auth_client, route
     response = auth_client.get(f"/api/quiz-bank/{auth_client._ids['quiz_bank_id']}/submissions")
     assert response.status_code == 401
     assert response.get_json()['error'] == teacher_auth.SIGNED_OUT_NOTICE
-    assert _teacher_cookie_cleared(response)
+    assert teacher_cookie_cleared(response)
 
 
 def test_home_page_shows_the_router_sign_in_ended_notice(client):
@@ -87,16 +79,30 @@ def test_home_page_shows_the_router_sign_in_ended_notice(client):
     assert teacher_auth.SIGNED_OUT_NOTICE in html
 
 
-def test_cookie_without_sid_is_signed_out(client, router_says):
+def _cookie_without_sid():
+    with app_module.app.test_request_context():
+        return teacher_auth._serializer(teacher_auth.TEACHER_COOKIE_SALT).dumps(
+            {'uid': TEACHER_ROUTER_ID, 'name': '測試老師'})
+
+
+def test_cookie_without_sid_on_a_page_is_signed_out_and_cleared(client, router_says):
     """A Teacher cookie from before router ADR 0114 has no sid, so it counts as signed out."""
     stub = router_says(TeacherStatus.ACTIVE)
-    with app_module.app.test_request_context():
-        old_cookie = teacher_auth._serializer(teacher_auth.TEACHER_COOKIE_SALT).dumps(
-            {'uid': TEACHER_ROUTER_ID, 'name': '測試老師'})
-    client.set_cookie(teacher_auth.TEACHER_COOKIE, old_cookie)
+    client.set_cookie(teacher_auth.TEACHER_COOKIE, _cookie_without_sid())
     response = client.get('/teacher-dashboard')
     assert response.status_code == 302
-    assert response.headers['Location'].startswith(f'/?notice={teacher_auth.LOGIN_REQUIRED}')
+    assert response.headers['Location'].startswith(f'/?notice={teacher_auth.SIGNED_OUT}')
+    assert teacher_cookie_cleared(response)
+    assert stub.asked == []
+
+
+def test_cookie_without_sid_on_an_api_is_401_and_cleared(client, router_says):
+    stub = router_says(TeacherStatus.ACTIVE)
+    client.set_cookie(teacher_auth.TEACHER_COOKIE, _cookie_without_sid())
+    response = client.get(f"/api/quiz-bank/{client._ids['quiz_bank_id']}/submissions")
+    assert response.status_code == 401
+    assert response.get_json()['error'] == teacher_auth.SIGNED_OUT_NOTICE
+    assert teacher_cookie_cleared(response)
     assert stub.asked == []
 
 
@@ -109,7 +115,7 @@ def test_active_teacher_goes_on(auth_client, router_says):
     stub = router_says(TeacherStatus.ACTIVE)
     response = auth_client.get('/teacher-dashboard')
     assert response.status_code == 200
-    assert not _teacher_cookie_cleared(response)
+    assert not teacher_cookie_cleared(response)
     assert stub.asked == [(TEACHER_ROUTER_ID, ROUTER_SIGN_IN_ID)]
 
 
@@ -118,11 +124,11 @@ def test_router_down_keeps_the_teacher_signed_in(auth_client, router_says):
     page = auth_client.get('/teacher-dashboard')
     assert page.status_code == 302
     assert page.headers['Location'].startswith('/?error=router_unavailable')
-    assert not _teacher_cookie_cleared(page)
+    assert not teacher_cookie_cleared(page)
     api = auth_client.get(f"/api/quiz-bank/{auth_client._ids['quiz_bank_id']}/submissions")
     assert api.status_code == 503
     assert api.get_json()['error'] == teacher_auth.ROUTER_UNAVAILABLE_NOTICE
-    assert not _teacher_cookie_cleared(api)
+    assert not teacher_cookie_cleared(api)
 
 
 def test_no_cookie_never_asks_the_router(client, router_says):
@@ -143,11 +149,10 @@ def test_write_from_another_origin_never_asks_the_router(client, router_says):
 # --- RouterTeacherCheck: the router's Teacher Classes contract ----------------
 
 # Copies of the router's docs/contracts/teacher-classes examples (router ADR 0094, ADR 0114).
-CONTRACTS = Path(__file__).parent / 'fixtures' / 'router_contracts' / 'teacher-classes'
-ACCEPTED = (CONTRACTS / 'accepted.json').read_bytes()
-REFUSED = (CONTRACTS / 'refused.json').read_bytes()
-SIGNED_OUT = (CONTRACTS / 'signed-out.json').read_bytes()
-SID = 9001
+TEACHER_CLASSES_CONTRACTS = ROUTER_CONTRACTS / 'teacher-classes'
+ACCEPTED = (TEACHER_CLASSES_CONTRACTS / 'accepted.json').read_bytes()
+REFUSED = (TEACHER_CLASSES_CONTRACTS / 'refused.json').read_bytes()
+SIGNED_OUT_ANSWER = (TEACHER_CLASSES_CONTRACTS / 'signed-out.json').read_bytes()
 
 
 class FakeRouter:
@@ -180,28 +185,28 @@ def _router_check(router, clock=None):
 
 def test_router_check_sends_the_user_id_and_sid_with_the_service_credential():
     router = FakeRouter((200, ACCEPTED))
-    assert _router_check(router).check(42, SID) is TeacherStatus.ACTIVE
+    assert _router_check(router).check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
     sent = router.requests[0]
     assert sent['url'] == 'https://ai.example/internal/teacher-classes'
     assert sent['headers']['Authorization'] == 'Bearer service-secret'
-    assert json.loads(sent['body']) == {'user_id': 42, 'sid': SID}
+    assert json.loads(sent['body']) == {'user_id': 42, 'sid': ROUTER_SIGN_IN_ID}
     assert sent['timeout'] == 3.0
 
 
 def test_router_check_reads_a_refusal_as_revoked():
-    assert _router_check(FakeRouter((200, REFUSED))).check(42, SID) is TeacherStatus.REVOKED
+    assert _router_check(FakeRouter((200, REFUSED))).check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.REVOKED
 
 
 def test_router_check_reads_signed_out_as_signed_out():
-    assert _router_check(FakeRouter((200, SIGNED_OUT))).check(42, SID) is TeacherStatus.SIGNED_OUT
+    assert _router_check(FakeRouter((200, SIGNED_OUT_ANSWER))).check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.SIGNED_OUT
 
 
 def test_router_check_keeps_each_router_sign_in_apart():
     """An active answer for one Router Sign-in does not stand in for another one of the same teacher."""
-    router = FakeRouter((200, ACCEPTED), (200, SIGNED_OUT))
+    router = FakeRouter((200, ACCEPTED), (200, SIGNED_OUT_ANSWER))
     check = _router_check(router)
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
-    assert check.check(42, SID + 1) is TeacherStatus.SIGNED_OUT
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
+    assert check.check(42, ROUTER_SIGN_IN_ID + 1) is TeacherStatus.SIGNED_OUT
 
 
 @pytest.mark.parametrize('answer', [
@@ -216,44 +221,44 @@ def test_router_check_keeps_each_router_sign_in_apart():
     TimeoutError(),
 ])
 def test_router_check_reads_anything_else_as_unavailable(answer):
-    assert _router_check(FakeRouter(answer)).check(42, SID) is TeacherStatus.UNAVAILABLE
+    assert _router_check(FakeRouter(answer)).check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.UNAVAILABLE
 
 
 def test_router_check_keeps_an_active_answer_for_sixty_seconds():
     router, clock = FakeRouter((200, ACCEPTED), (200, REFUSED)), Clock()
     check = _router_check(router, clock)
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
     clock.now += 59
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
     assert len(router.requests) == 1
     clock.now += 2
-    assert check.check(42, SID) is TeacherStatus.REVOKED
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.REVOKED
     assert len(router.requests) == 2
 
 
 def test_router_check_keeps_each_teacher_apart():
     router = FakeRouter((200, ACCEPTED), (200, REFUSED))
     check = _router_check(router)
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
-    assert check.check(43, SID) is TeacherStatus.REVOKED
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
+    assert check.check(43, ROUTER_SIGN_IN_ID) is TeacherStatus.REVOKED
 
 
 def test_router_check_never_keeps_a_refusal_or_an_outage():
     router = FakeRouter((200, REFUSED), OSError('down'), (200, ACCEPTED))
     check = _router_check(router)
-    assert check.check(42, SID) is TeacherStatus.REVOKED
-    assert check.check(42, SID) is TeacherStatus.UNAVAILABLE
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.REVOKED
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.UNAVAILABLE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
     assert len(router.requests) == 3
 
 
 def test_router_outage_does_not_stretch_an_old_active_answer():
     router, clock = FakeRouter((200, ACCEPTED), OSError('down'), (200, ACCEPTED)), Clock()
     check = _router_check(router, clock)
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
     clock.now += 61
-    assert check.check(42, SID) is TeacherStatus.UNAVAILABLE
-    assert check.check(42, SID) is TeacherStatus.ACTIVE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.UNAVAILABLE
+    assert check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
     assert len(router.requests) == 3
 
 
@@ -282,7 +287,7 @@ def test_production_asks_the_router_with_the_service_credential():
 
 def test_development_with_the_fake_router_accepts_every_teacher():
     settings = teacher_auth.configure_teacher_auth(_fresh_app(), 'development', env={})
-    assert settings.teacher_check.check(42, SID) is TeacherStatus.ACTIVE
+    assert settings.teacher_check.check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.ACTIVE
 
 
 def test_development_with_a_real_router_asks_it_when_a_credential_is_set():
@@ -300,4 +305,4 @@ def test_development_with_a_real_router_and_no_credential_skips_the_check():
 
 def test_router_check_reads_a_broken_answer_as_unavailable():
     import http.client
-    assert _router_check(FakeRouter(http.client.IncompleteRead(b''))).check(42, SID) is TeacherStatus.UNAVAILABLE
+    assert _router_check(FakeRouter(http.client.IncompleteRead(b''))).check(42, ROUTER_SIGN_IN_ID) is TeacherStatus.UNAVAILABLE

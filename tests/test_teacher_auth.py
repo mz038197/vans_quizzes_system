@@ -1,7 +1,8 @@
 """Teacher sign-in through the router (ADR 0007)."""
+import http.client
 import json
 import time
-from pathlib import Path
+import urllib.error
 from urllib.parse import parse_qs, urlsplit
 
 import jwt
@@ -11,7 +12,7 @@ from flask import Flask
 
 import app as app_module
 import teacher_auth
-from conftest import OWN_ORIGIN, TEACHER_ROUTER_ID, sign_in
+from conftest import OWN_ORIGIN, ROUTER_CONTRACTS, TEACHER_ROUTER_ID, sign_in, teacher_cookie_cleared
 
 
 def _location(response):
@@ -166,17 +167,12 @@ def _use_router(monkeypatch, gateway):
     monkeypatch.setattr(app_module.app.extensions['teacher_auth'], 'gateway', gateway)
 
 
-def _teacher_cookie_cleared(response):
-    return any(header.startswith(f'{teacher_auth.TEACHER_COOKIE}=;') and 'Max-Age=0' in header
-               for header in response.headers.getlist('Set-Cookie'))
-
-
 def test_logout_ends_the_router_sign_in_at_the_end_session_endpoint(auth_client, monkeypatch, signing_key):
     """登出 clears this site's cookie, then the router ends the Router Sign-in (router ADR 0114)."""
     _use_router(monkeypatch, _FakeRouter(signing_key[1]))
     response = auth_client.post('/auth/logout')
     assert response.status_code == 303
-    assert _teacher_cookie_cleared(response)
+    assert teacher_cookie_cleared(response)
     location = _location(response)
     assert location.split('?')[0] == DISCOVERY['end_session_endpoint']
     assert _query(location) == {'client_id': CLIENT_ID, 'post_logout_redirect_uri': OWN_ORIGIN + '/'}
@@ -186,7 +182,32 @@ def test_logout_with_discovery_down_still_goes_to_the_router(auth_client, monkey
     _use_router(monkeypatch, _FakeRouter(signing_key[1], discovery_status=503))
     response = auth_client.post('/auth/logout')
     assert response.status_code == 303
-    assert _teacher_cookie_cleared(response)
+    assert teacher_cookie_cleared(response)
+    assert _location(response).split('?')[0] == ISSUER + '/oauth/logout'
+
+
+class _UnreachableOpener:
+    """Stands in for the HTTP opener of a router that cannot be reached."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def open(self, req, timeout=None):
+        raise self.error
+
+
+@pytest.mark.parametrize('error', [
+    TimeoutError('timed out'),
+    urllib.error.URLError('connection refused'),
+    http.client.IncompleteRead(b''),
+])
+def test_logout_with_discovery_unreachable_still_goes_to_the_router(auth_client, monkeypatch, error):
+    gateway = teacher_auth.RouterGateway(ISSUER, CLIENT_ID, 'client-secret')
+    gateway._opener = _UnreachableOpener(error)
+    _use_router(monkeypatch, gateway)
+    response = auth_client.post('/auth/logout')
+    assert response.status_code == 303
+    assert teacher_cookie_cleared(response)
     assert _location(response).split('?')[0] == ISSUER + '/oauth/logout'
 
 
@@ -194,7 +215,7 @@ def test_logout_from_another_origin_keeps_the_teacher_signed_in(auth_client, mon
     _use_router(monkeypatch, _FakeRouter(signing_key[1]))
     response = auth_client.post('/auth/logout', headers={'Origin': 'https://club.vanscoding.com'})
     assert response.status_code == 403
-    assert not _teacher_cookie_cleared(response)
+    assert not teacher_cookie_cleared(response)
 
 
 @pytest.mark.parametrize('value', ['//evil.test/x', 'https://evil.test', '/\\evil.test', '', None])
@@ -259,10 +280,9 @@ def signing_key():
     return private_key, {'keys': [jwk]}
 
 
-CONTRACTS = Path(__file__).parent / 'fixtures' / 'router_contracts'
 # Copies of the router's docs/contracts examples (router ADR 0110, ADR 0114).
-TEACHER_CLAIMS = json.loads((CONTRACTS / 'id-token' / 'teacher-claims.json').read_text(encoding='utf-8'))
-DISCOVERY = json.loads((CONTRACTS / 'discovery' / 'openid-configuration.json').read_text(encoding='utf-8'))
+TEACHER_CLAIMS = json.loads((ROUTER_CONTRACTS / 'id-token' / 'teacher-claims.json').read_text(encoding='utf-8'))
+DISCOVERY = json.loads((ROUTER_CONTRACTS / 'discovery' / 'openid-configuration.json').read_text(encoding='utf-8'))
 
 
 def _id_token(private_key, kid='k1', **overrides):

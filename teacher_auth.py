@@ -60,10 +60,10 @@ LOGIN_REQUIRED_NOTICE = '請先登入教師後台'
 BAD_ORIGIN_NOTICE = '請求來源不符，已拒絕'
 NON_TEACHER_HINT = '只有教師帳號可以登入後台。'
 TEACHER_REVOKED_NOTICE = '這個帳號已不是教師或管理員，已登出教師後台'
-SIGNED_OUT_NOTICE = '已在 router 登出，請重新登入教師後台'
+SIGNED_OUT_NOTICE = 'router 的登入已結束，請重新登入教師後台'
 # `?notice=` codes on the home page: a teacher page was opened without signing in,
 # the router said that the signed-in Teacher is no longer a Teacher,
-# or the router said that the Router Sign-in behind the Teacher cookie has ended.
+# or the Router Sign-in behind the Teacher cookie has ended (signed out or expired).
 LOGIN_REQUIRED = 'login_required'
 TEACHER_REVOKED = 'teacher_revoked'
 SIGNED_OUT = 'signed_out'
@@ -235,7 +235,7 @@ class RouterGateway:
                 return response.status, response.read()
         except urllib.error.HTTPError as error:
             return error.code, error.read() or b''
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as error:
             raise LoginRefused(LoginError.ROUTER_UNAVAILABLE, f'{url}: {error}') from None
 
     def _get_json(self, url: str) -> dict:
@@ -582,14 +582,19 @@ def current_teacher() -> Optional[Teacher]:
     if 'teacher' in g:
         return g.teacher
     teacher = None
+    ended = False
     value = request.cookies.get(TEACHER_COOKIE)
     if value:
         try:
             claims = _serializer(TEACHER_COOKIE_SALT).loads(value)
         except BadSignature:
             claims = None
-        teacher = Teacher.from_claims(claims)
+        else:
+            teacher = Teacher.from_claims(claims)
+            # A cookie that this site signed but that has no `sid` counts as signed out (router ADR 0114).
+            ended = teacher is None
     g.teacher = teacher
+    g.teacher_cookie_ended = ended
     return teacher
 
 
@@ -597,7 +602,26 @@ def sign_out(response):
     """Clears the Teacher cookie on `response`, and forgets the Teacher for the rest of this request."""
     response.delete_cookie(TEACHER_COOKIE, path='/')
     g.teacher = None
+    g.teacher_cookie_ended = False
     return response
+
+
+# A router answer that signs the Teacher out -> (`?notice=` code, notice, API HTTP status).
+_SIGN_OUT_ANSWERS = {
+    TeacherStatus.SIGNED_OUT: (SIGNED_OUT, SIGNED_OUT_NOTICE, 401),
+    TeacherStatus.REVOKED: (TEACHER_REVOKED, TEACHER_REVOKED_NOTICE, 403),
+}
+
+
+def _sign_out_for(status: TeacherStatus, is_api: bool):
+    """Clears the Teacher cookie, and tells why: a JSON error on an API, a home page notice on a page."""
+    notice_code, notice, http_status = _SIGN_OUT_ANSWERS[status]
+    if is_api:
+        response = jsonify({'error': notice})
+        response.status_code = http_status
+    else:
+        response = redirect(url_for('index', notice=notice_code))
+    return sign_out(response)
 
 
 def teacher_required(view):
@@ -613,25 +637,15 @@ def teacher_required(view):
         is_api = request.path.startswith('/api/')
         next_path = request.full_path.rstrip('?')
         teacher = current_teacher()
+        if teacher is None and g.get('teacher_cookie_ended'):
+            return _sign_out_for(TeacherStatus.SIGNED_OUT, is_api)
         if teacher is None:
             if is_api:
                 return jsonify({'error': LOGIN_REQUIRED_NOTICE}), 401
             return redirect(url_for('index', notice=LOGIN_REQUIRED, next=next_path))
         status = _settings().teacher_check.check(teacher.user_id, teacher.sid)
-        if status is TeacherStatus.SIGNED_OUT:
-            if is_api:
-                response = jsonify({'error': SIGNED_OUT_NOTICE})
-                response.status_code = 401
-            else:
-                response = redirect(url_for('index', notice=SIGNED_OUT))
-            return sign_out(response)
-        if status is TeacherStatus.REVOKED:
-            if is_api:
-                response = jsonify({'error': TEACHER_REVOKED_NOTICE})
-                response.status_code = 403
-            else:
-                response = redirect(url_for('index', notice=TEACHER_REVOKED))
-            return sign_out(response)
+        if status in _SIGN_OUT_ANSWERS:
+            return _sign_out_for(status, is_api)
         if status is TeacherStatus.UNAVAILABLE:
             if is_api:
                 return jsonify({'error': ROUTER_UNAVAILABLE_NOTICE}), 503
