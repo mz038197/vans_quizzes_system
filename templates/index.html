@@ -23,6 +23,12 @@
     <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
     <span>{{ teacher_revoked }}。</span>
 </div>
+{% elif signed_out and not current_teacher %}
+<div class="note lp-banner" role="status">
+    <i class="fas fa-info-circle" aria-hidden="true"></i>
+    <span>{{ signed_out }}。</span>
+    <a href="{{ login_url }}">登入 →</a>
+</div>
 {% elif login_required and not current_teacher %}
 <div class="note lp-banner" role="status">
     <i class="fas fa-info-circle" aria-hidden="true"></i>

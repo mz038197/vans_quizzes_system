@@ -2,8 +2,9 @@
 
 The router is the OAuth authorization server. A Teacher signs in with the
 `openid teacher` scope (Google only, teacher or admin role). This module keeps
-the router user id and Display Name in a signed cookie for 12 hours and keeps
-no accounts of its own.
+the router user id, the Display Name and the Router Sign-in id (`sid`) in a signed
+cookie that closes with the browser, and keeps no accounts of its own. Teacher
+Classes, asked with `sid`, decides how long the sign-in lasts (ADR 0018, router ADR 0114).
 """
 from __future__ import annotations
 
@@ -42,9 +43,9 @@ logger = logging.getLogger(__name__)
 TEACHER_COOKIE = 'vq_teacher'
 LOGIN_COOKIE = 'vq_teacher_login'
 LOGIN_COOKIE_PATH = '/auth'
-TEACHER_SESSION_SECONDS = 12 * 60 * 60
 LOGIN_SECONDS = 10 * 60
 CALLBACK_PATH = '/auth/callback'
+END_SESSION_PATH = '/oauth/logout'
 SCOPE = 'openid teacher'
 
 DEFAULT_ROUTER_URL = 'https://ai.vanscoding.com'
@@ -59,10 +60,13 @@ LOGIN_REQUIRED_NOTICE = '請先登入教師後台'
 BAD_ORIGIN_NOTICE = '請求來源不符，已拒絕'
 NON_TEACHER_HINT = '只有教師帳號可以登入後台。'
 TEACHER_REVOKED_NOTICE = '這個帳號已不是教師或管理員，已登出教師後台'
+SIGNED_OUT_NOTICE = '已在 router 登出，請重新登入教師後台'
 # `?notice=` codes on the home page: a teacher page was opened without signing in,
-# or the router said that the signed-in Teacher is no longer a Teacher.
+# the router said that the signed-in Teacher is no longer a Teacher,
+# or the router said that the Router Sign-in behind the Teacher cookie has ended.
 LOGIN_REQUIRED = 'login_required'
 TEACHER_REVOKED = 'teacher_revoked'
+SIGNED_OUT = 'signed_out'
 
 # Salts keep each signed value to its own purpose, so one cannot stand in for another.
 TEACHER_COOKIE_SALT = 'quizzes-teacher-cookie'
@@ -76,30 +80,37 @@ SAFE_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS'})
 TEACHER_CLASSES_PATH = '/internal/teacher-classes'
 TEACHER_CHECK_KEEP_SECONDS = 60
 TEACHER_CHECK_TIMEOUT_SECONDS = 3.0
+SIGNED_OUT_REASON = 'signed_out'
 
 
 def default_display_name(user_id: int) -> str:
     return f'教師 {user_id}'
 
 
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 @dataclass(frozen=True)
 class Teacher:
     user_id: int
     display_name: str
+    sid: int  # the id of the Router Sign-in that signed this Teacher in (router ADR 0114)
 
     def to_claims(self) -> dict:
         """What the Teacher cookie and the fake router's code carry."""
-        return {'uid': self.user_id, 'name': self.display_name}
+        return {'uid': self.user_id, 'name': self.display_name, 'sid': self.sid}
 
     @classmethod
     def from_claims(cls, claims) -> Optional['Teacher']:
-        """The Teacher in `to_claims` output, or None when the value is not that shape."""
+        """The Teacher in `to_claims` output, or None when the value is not that shape.
+        A value with no `sid`, such as a cookie from before router ADR 0114, counts as signed out."""
         if not isinstance(claims, dict):
             return None
-        user_id, name = claims.get('uid'), claims.get('name')
-        if not isinstance(user_id, int) or isinstance(user_id, bool) or not isinstance(name, str):
+        user_id, name, sid = claims.get('uid'), claims.get('name'), claims.get('sid')
+        if not _is_int(user_id) or not isinstance(name, str) or not _is_int(sid):
             return None
-        return cls(user_id=user_id, display_name=name)
+        return cls(user_id=user_id, display_name=name, sid=sid)
 
 
 class LoginError(str, Enum):
@@ -139,9 +150,13 @@ def teacher_from_id_token(claims: dict) -> Teacher:
     if not isinstance(sub, str) or not sub.isdigit():
         raise LoginRefused(LoginError.LOGIN_FAILED, 'ID token sub')
     user_id = int(sub)
+    sid = claims.get('sid')
+    if not _is_int(sid):
+        # The Teacher cookie needs the Router Sign-in id for Teacher Classes (router ADR 0114).
+        raise LoginRefused(LoginError.LOGIN_FAILED, 'ID token sid')
     name = claims.get('name')
     display_name = name.strip() if isinstance(name, str) and name.strip() else default_display_name(user_id)
-    return Teacher(user_id=user_id, display_name=display_name)
+    return Teacher(user_id=user_id, display_name=display_name, sid=sid)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -193,6 +208,22 @@ class RouterGateway:
             'code_challenge_method': 'S256',
         })
         return f'{authorization_endpoint}?{query}'
+
+    def end_session_url(self, post_logout_redirect_uri: str) -> str:
+        """The router's end-session endpoint (router ADR 0114), from discovery. When discovery does
+        not answer, the router's own `/oauth/logout`, so 登出 still ends the Router Sign-in."""
+        try:
+            endpoint = self._discover().get('end_session_endpoint')
+        except LoginRefused as refused:
+            logger.warning('discovery failed at logout: %s', refused)
+            endpoint = None
+        if not isinstance(endpoint, str):
+            endpoint = self.base_url + END_SESSION_PATH
+        query = urllib.parse.urlencode({
+            'client_id': self.client_id,
+            'post_logout_redirect_uri': post_logout_redirect_uri,
+        })
+        return f'{endpoint}?{query}'
 
     def _request(self, url: str, data: Optional[bytes] = None) -> tuple[int, bytes]:
         headers = {'Accept': 'application/json'}
@@ -306,6 +337,10 @@ class FakeRouterGateway:
             nonce=nonce,
         )
 
+    def end_session_url(self, post_logout_redirect_uri: str) -> str:
+        """The fake router keeps no Router Sign-in, so 登出 goes straight back to this site."""
+        return post_logout_redirect_uri
+
     def issue_code(self, teacher: Teacher, code_challenge: str, nonce: str) -> str:
         return self._codes.dumps({**teacher.to_claims(), 'cc': code_challenge, 'nonce': nonce})
 
@@ -327,25 +362,28 @@ class Gateway(Protocol):
 
     def complete_login(self, code: str, code_verifier: str, redirect_uri: str, nonce: str) -> Teacher: ...
 
+    def end_session_url(self, post_logout_redirect_uri: str) -> str: ...
+
 
 class TeacherStatus(Enum):
     """The router's answer about a signed-in Teacher."""
 
     ACTIVE = 'active'            # teacher or admin role, and the account is active
     REVOKED = 'revoked'          # unknown, disabled, or no longer a teacher or admin
+    SIGNED_OUT = 'signed_out'    # the Router Sign-in that `sid` names has ended (router ADR 0114)
     UNAVAILABLE = 'unavailable'  # the router did not answer, or answered outside the contract
 
 
 class TeacherCheck(Protocol):
     """What `teacher_required` needs from the router: RouterTeacherCheck, or AcceptAllTeacherCheck in development."""
 
-    def check(self, user_id: int) -> TeacherStatus: ...
+    def check(self, user_id: int, sid: int) -> TeacherStatus: ...
 
 
 class AcceptAllTeacherCheck:
     """Development only: the fake router, or a real router with no Service Credential."""
 
-    def check(self, user_id: int) -> TeacherStatus:
+    def check(self, user_id: int, sid: int) -> TeacherStatus:
         return TeacherStatus.ACTIVE
 
 
@@ -365,8 +403,9 @@ def _urllib_post(url: str, body: bytes, headers: dict, timeout: float) -> tuple[
 
 class RouterTeacherCheck:
     """Asks the router's Teacher Classes (router docs/contracts/teacher-classes) with the Service
-    Credential. Keeps an ACTIVE answer for 60 seconds per user id. A refusal or an outage is never
-    kept, and an outage does not make an old ACTIVE answer last longer."""
+    Credential and the Router Sign-in id `sid` (router ADR 0114). Keeps an ACTIVE answer for 60
+    seconds per user id and `sid`. A refusal or an outage is never kept, and an outage does not make
+    an old ACTIVE answer last longer."""
 
     def __init__(self, base_url: str, credential: str, *, post: PostJson = _urllib_post,
                  clock: Callable[[], float] = time.monotonic, timeout: float = TEACHER_CHECK_TIMEOUT_SECONDS):
@@ -375,30 +414,31 @@ class RouterTeacherCheck:
         self._post = post
         self._clock = clock
         self._timeout = timeout
-        self._active_until: dict[int, float] = {}
+        self._active_until: dict[tuple[int, int], float] = {}
         self._lock = threading.Lock()
 
-    def check(self, user_id: int) -> TeacherStatus:
+    def check(self, user_id: int, sid: int) -> TeacherStatus:
+        key = (user_id, sid)
         now = self._clock()
         with self._lock:
-            if self._active_until.get(user_id, 0.0) > now:
+            if self._active_until.get(key, 0.0) > now:
                 return TeacherStatus.ACTIVE
-        status = self._ask(user_id)
+        status = self._ask(user_id, sid)
         with self._lock:
-            self._active_until = {uid: until for uid, until in self._active_until.items() if until > now}
+            self._active_until = {k: until for k, until in self._active_until.items() if until > now}
             if status is TeacherStatus.ACTIVE:
-                self._active_until[user_id] = now + TEACHER_CHECK_KEEP_SECONDS
+                self._active_until[key] = now + TEACHER_CHECK_KEEP_SECONDS
             else:
-                self._active_until.pop(user_id, None)
+                self._active_until.pop(key, None)
         return status
 
-    def _ask(self, user_id: int) -> TeacherStatus:
+    def _ask(self, user_id: int, sid: int) -> TeacherStatus:
         headers = {
             'Authorization': f'Bearer {self._credential}',
             'Content-Type': 'application/json',
             'Accept': 'application/json',
         }
-        body = json.dumps({'user_id': user_id}).encode('utf-8')
+        body = json.dumps({'user_id': user_id, 'sid': sid}).encode('utf-8')
         try:
             status, answer = self._post(self.url, body, headers, self._timeout)
         except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as error:
@@ -408,13 +448,14 @@ class RouterTeacherCheck:
             logger.error('teacher-classes failed (%s): HTTP %s', self.url, status)
             return TeacherStatus.UNAVAILABLE
         try:
-            accepted = json.loads(answer).get('accepted')
+            value = json.loads(answer)
+            accepted, reason = value.get('accepted'), value.get('reason')
         except (ValueError, AttributeError):
-            accepted = None
+            accepted = reason = None
         if accepted is True:
             return TeacherStatus.ACTIVE
         if accepted is False:
-            return TeacherStatus.REVOKED
+            return TeacherStatus.SIGNED_OUT if reason == SIGNED_OUT_REASON else TeacherStatus.REVOKED
         logger.error('teacher-classes answer does not match the contract (%s)', self.url)
         return TeacherStatus.UNAVAILABLE
 
@@ -536,14 +577,15 @@ def sign_teacher_cookie(teacher: Teacher) -> str:
 
 
 def current_teacher() -> Optional[Teacher]:
-    """The signed-in Teacher, or None when the cookie is missing, forged, or older than 12 hours."""
+    """The signed-in Teacher, or None when the cookie is missing, forged, or has no `sid`.
+    The cookie has no age limit of its own: Teacher Classes ends it with the Router Sign-in."""
     if 'teacher' in g:
         return g.teacher
     teacher = None
     value = request.cookies.get(TEACHER_COOKIE)
     if value:
         try:
-            claims = _serializer(TEACHER_COOKIE_SALT).loads(value, max_age=TEACHER_SESSION_SECONDS)
+            claims = _serializer(TEACHER_COOKIE_SALT).loads(value)
         except BadSignature:
             claims = None
         teacher = Teacher.from_claims(claims)
@@ -560,7 +602,8 @@ def sign_out(response):
 
 def teacher_required(view):
     """Pages and APIs for a signed-in Teacher. A write must come from this site's own origin.
-    The router must still say that the Teacher is active: a refusal signs the Teacher out, and
+    The router must still say that the Teacher is active and that the Router Sign-in behind the
+    cookie has not ended: a refusal signs the Teacher out, and
     an outage refuses the request but keeps the Teacher cookie."""
 
     @wraps(view)
@@ -574,7 +617,14 @@ def teacher_required(view):
             if is_api:
                 return jsonify({'error': LOGIN_REQUIRED_NOTICE}), 401
             return redirect(url_for('index', notice=LOGIN_REQUIRED, next=next_path))
-        status = _settings().teacher_check.check(teacher.user_id)
+        status = _settings().teacher_check.check(teacher.user_id, teacher.sid)
+        if status is TeacherStatus.SIGNED_OUT:
+            if is_api:
+                response = jsonify({'error': SIGNED_OUT_NOTICE})
+                response.status_code = 401
+            else:
+                response = redirect(url_for('index', notice=SIGNED_OUT))
+            return sign_out(response)
         if status is TeacherStatus.REVOKED:
             if is_api:
                 response = jsonify({'error': TEACHER_REVOKED_NOTICE})
@@ -605,7 +655,8 @@ def login_url(next_value: Optional[str] = None) -> str:
     return url_for('teacher_auth.login')
 
 
-def _cookie_kwargs(max_age: int, path: str = '/') -> dict:
+def _cookie_kwargs(max_age: Optional[int], path: str = '/') -> dict:
+    """`max_age` None makes a cookie that closes with the browser."""
     return {
         'max_age': max_age,
         'path': path,
@@ -679,16 +730,19 @@ def callback():
         return fail(refused.error)
 
     response = redirect(safe_next(pending.get('next')))
-    response.set_cookie(TEACHER_COOKIE, sign_teacher_cookie(teacher), **_cookie_kwargs(TEACHER_SESSION_SECONDS))
+    response.set_cookie(TEACHER_COOKIE, sign_teacher_cookie(teacher), **_cookie_kwargs(None))
     response.delete_cookie(LOGIN_COOKIE, path=LOGIN_COOKIE_PATH)
     return response
 
 
 @teacher_auth.route('/auth/logout', methods=['POST'])
 def logout():
+    """Clears this site's cookie, then sends the browser to the router's end-session endpoint,
+    which ends the Router Sign-in, so every other website follows (router ADR 0114)."""
     if not origin_is_own():
         return refuse_bad_origin()
-    return sign_out(redirect(url_for('index'), code=303))
+    end_session_url = _settings().gateway.end_session_url(post_logout_redirect_uri=own_origin() + '/')
+    return sign_out(redirect(end_session_url, code=303))
 
 
 @teacher_auth.route('/dev/fake-router/authorize', methods=['GET', 'POST'])
@@ -708,7 +762,8 @@ def fake_authorize():
     except ValueError:
         return 'user_id must be a number', 400
     display_name = (params.get('display_name') or '').strip() or default_display_name(user_id)
-    teacher = Teacher(user_id=user_id, display_name=display_name)
+    # The fake router keeps no Router Sign-in, so each sign-in gets a new made-up sid.
+    teacher = Teacher(user_id=user_id, display_name=display_name, sid=secrets.randbelow(2**31) + 1)
     code = gateway.issue_code(teacher, params.get('code_challenge', ''), params.get('nonce', ''))
     query = urllib.parse.urlencode({'code': code, 'state': params.get('state', '')})
     return redirect(f'{redirect_uri}?{query}')

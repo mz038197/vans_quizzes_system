@@ -16,6 +16,7 @@ import app as app_module  # noqa: E402
 import teacher_auth  # noqa: E402
 
 TEACHER_ROUTER_ID = 42
+ROUTER_SIGN_IN_ID = 9001
 OWN_ORIGIN = 'http://localhost'
 
 
@@ -74,9 +75,12 @@ def auth_client(client):
     return client
 
 
-def sign_in(client, user_id, name='測試老師'):
+def sign_in(client, user_id, name='測試老師', sid=None):
+    """Signs `client` in as a Teacher. `sid` is the Router Sign-in id; it defaults to ROUTER_SIGN_IN_ID."""
+    teacher = teacher_auth.Teacher(user_id=user_id, display_name=name,
+                                   sid=ROUTER_SIGN_IN_ID if sid is None else sid)
     with app_module.app.test_request_context():
-        value = teacher_auth.sign_teacher_cookie(teacher_auth.Teacher(user_id=user_id, display_name=name))
+        value = teacher_auth.sign_teacher_cookie(teacher)
     client.set_cookie(teacher_auth.TEACHER_COOKIE, value)
 
 

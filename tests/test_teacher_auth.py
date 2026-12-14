@@ -1,6 +1,7 @@
 """Teacher sign-in through the router (ADR 0007)."""
 import json
 import time
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import jwt
@@ -66,12 +67,14 @@ def test_forged_cookie_is_not_a_teacher(client):
     assert client.get('/teacher-dashboard').status_code == 302
 
 
-def test_cookie_older_than_twelve_hours_is_not_a_teacher(client, monkeypatch):
+def test_cookie_has_no_age_limit_of_its_own(client, monkeypatch):
+    """The Router Sign-in sets the limit, through Teacher Classes (router ADR 0114), so a cookie
+    from 13 hours ago is still a Teacher while the router says so."""
     real_time = time.time
-    monkeypatch.setattr(time, 'time', lambda: real_time() - teacher_auth.TEACHER_SESSION_SECONDS - 5)
+    monkeypatch.setattr(time, 'time', lambda: real_time() - 13 * 60 * 60)
     sign_in(client, TEACHER_ROUTER_ID)
     monkeypatch.setattr(time, 'time', real_time)
-    assert client.get('/teacher-dashboard').status_code == 302
+    assert client.get('/teacher-dashboard').status_code == 200
 
 
 # --- sign-in flow (development fake router) -------------------------------
@@ -91,6 +94,10 @@ def test_full_sign_in_with_the_fake_router(client):
     finished = client.get(callback[len(OWN_ORIGIN):])
     assert finished.status_code == 302
     assert _location(finished) == '/quiz-bank/1'
+    teacher_cookie = next(h for h in finished.headers.getlist('Set-Cookie')
+                          if h.startswith(teacher_auth.TEACHER_COOKIE + '='))
+    # The cookie closes with the browser (router ADR 0114).
+    assert 'Max-Age' not in teacher_cookie and 'Expires' not in teacher_cookie
     page = client.get('/teacher-dashboard')
     assert page.status_code == 200
     assert '王老師' in page.get_data(as_text=True)
@@ -155,6 +162,41 @@ def test_logout_is_post_from_own_origin(auth_client):
     assert auth_client.get('/teacher-dashboard').status_code == 302
 
 
+def _use_router(monkeypatch, gateway):
+    monkeypatch.setattr(app_module.app.extensions['teacher_auth'], 'gateway', gateway)
+
+
+def _teacher_cookie_cleared(response):
+    return any(header.startswith(f'{teacher_auth.TEACHER_COOKIE}=;') and 'Max-Age=0' in header
+               for header in response.headers.getlist('Set-Cookie'))
+
+
+def test_logout_ends_the_router_sign_in_at_the_end_session_endpoint(auth_client, monkeypatch, signing_key):
+    """登出 clears this site's cookie, then the router ends the Router Sign-in (router ADR 0114)."""
+    _use_router(monkeypatch, _FakeRouter(signing_key[1]))
+    response = auth_client.post('/auth/logout')
+    assert response.status_code == 303
+    assert _teacher_cookie_cleared(response)
+    location = _location(response)
+    assert location.split('?')[0] == DISCOVERY['end_session_endpoint']
+    assert _query(location) == {'client_id': CLIENT_ID, 'post_logout_redirect_uri': OWN_ORIGIN + '/'}
+
+
+def test_logout_with_discovery_down_still_goes_to_the_router(auth_client, monkeypatch, signing_key):
+    _use_router(monkeypatch, _FakeRouter(signing_key[1], discovery_status=503))
+    response = auth_client.post('/auth/logout')
+    assert response.status_code == 303
+    assert _teacher_cookie_cleared(response)
+    assert _location(response).split('?')[0] == ISSUER + '/oauth/logout'
+
+
+def test_logout_from_another_origin_keeps_the_teacher_signed_in(auth_client, monkeypatch, signing_key):
+    _use_router(monkeypatch, _FakeRouter(signing_key[1]))
+    response = auth_client.post('/auth/logout', headers={'Origin': 'https://club.vanscoding.com'})
+    assert response.status_code == 403
+    assert not _teacher_cookie_cleared(response)
+
+
 @pytest.mark.parametrize('value', ['//evil.test/x', 'https://evil.test', '/\\evil.test', '', None])
 def test_next_never_leaves_the_site(value):
     assert teacher_auth.safe_next(value) == '/teacher-dashboard'
@@ -217,11 +259,17 @@ def signing_key():
     return private_key, {'keys': [jwk]}
 
 
+CONTRACTS = Path(__file__).parent / 'fixtures' / 'router_contracts'
+# Copies of the router's docs/contracts examples (router ADR 0110, ADR 0114).
+TEACHER_CLAIMS = json.loads((CONTRACTS / 'id-token' / 'teacher-claims.json').read_text(encoding='utf-8'))
+DISCOVERY = json.loads((CONTRACTS / 'discovery' / 'openid-configuration.json').read_text(encoding='utf-8'))
+
+
 def _id_token(private_key, kid='k1', **overrides):
-    """A router ID token signed with `private_key`. A claim or `kid` that is None is left out."""
+    """A router ID token like the contract example, for this client, signed with `private_key`.
+    A claim or `kid` that is None is left out."""
     now = int(time.time())
-    claims = {'iss': ISSUER, 'aud': CLIENT_ID, 'sub': '42', 'name': '王老師', 'iat': now, 'exp': now + 300,
-              'nonce': 'n1'}
+    claims = {**TEACHER_CLAIMS, 'aud': CLIENT_ID, 'iat': now, 'exp': now + 300, 'nonce': 'n1'}
     claims.update(overrides)
     claims = {k: v for k, v in claims.items() if v is not None}
     return jwt.encode(claims, private_key, algorithm='RS256', headers={} if kid is None else {'kid': kid})
@@ -230,9 +278,10 @@ def _id_token(private_key, kid='k1', **overrides):
 class _FakeRouter(teacher_auth.RouterGateway):
     """RouterGateway with the HTTP layer replaced by canned answers."""
 
-    def __init__(self, jwks, token_status=200, token_body=None, issuer=ISSUER):
+    def __init__(self, jwks, token_status=200, token_body=None, issuer=ISSUER, discovery_status=200):
         super().__init__(ISSUER, CLIENT_ID, 'client-secret')
         self.issuer = issuer  # the discovery issuer
+        self.discovery_status = discovery_status
         self.jwks = jwks
         self.token_status = token_status
         self.token_body = token_body
@@ -240,9 +289,7 @@ class _FakeRouter(teacher_auth.RouterGateway):
 
     def _request(self, url, data=None):
         if url.endswith('/.well-known/openid-configuration'):
-            return 200, json.dumps({'issuer': self.issuer, 'authorization_endpoint': ISSUER + '/oauth/authorize',
-                                    'token_endpoint': ISSUER + '/oauth/token',
-                                    'jwks_uri': ISSUER + '/oauth/jwks'}).encode()
+            return self.discovery_status, json.dumps({**DISCOVERY, 'issuer': self.issuer}).encode()
         if url.endswith('/oauth/jwks'):
             return 200, json.dumps(self.jwks).encode()
         self.token_form = parse_qs(data.decode())
@@ -253,7 +300,7 @@ def test_router_login_returns_the_teacher(signing_key):
     private_key, jwks = signing_key
     gateway = _FakeRouter(jwks, token_body={'id_token': _id_token(private_key)})
     teacher = gateway.complete_login(code='c', code_verifier='v', redirect_uri='https://q/auth/callback', nonce='n1')
-    assert teacher == teacher_auth.Teacher(user_id=42, display_name='王老師')
+    assert teacher == teacher_auth.Teacher(user_id=42, display_name='林老師', sid=9001)
     assert gateway.token_form['client_secret'] == ['client-secret']
     assert gateway.token_form['code_verifier'] == ['v']
 
@@ -264,6 +311,10 @@ def test_router_login_returns_the_teacher(signing_key):
     {'exp': int(time.time()) - 3600},
     {'nonce': 'other'},
     {'sub': 'not-a-number'},
+    # Every website sign-in hangs from one Router Sign-in (router ADR 0114).
+    pytest.param({'sid': None}, id='no-sid'),
+    pytest.param({'sid': '9001'}, id='sid-not-an-integer'),
+    pytest.param({'sid': True}, id='sid-a-boolean'),
     {'exp': None},
     {'iat': None},
     # The configured router URL, without a trailing /, is the expected iss (router ADR 0110).
