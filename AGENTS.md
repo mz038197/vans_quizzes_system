@@ -1,3 +1,15 @@
+## Tests
+
+Run both test suites before you push. The CI (`.github/workflows/tests.yml`) runs the same tests on each PR and on each push to `main`. The tests need no secrets.
+
+On Windows, use `py` in place of `python`. There, `python` can be the empty Microsoft Store stub.
+
+1. Install the dependencies and pytest: `python -m pip install -r requirements-dev.txt`.
+2. Run the Python tests: `python -m pytest -q`.
+3. Run the JS tests of the program runner: `node --test "static/js/runner/*.test.mjs"`.
+
+The JS test command needs Node 21 or later, for the glob in `--test`. The CI uses Node 22.
+
 ## Agent skills
 
 ### Issue tracker
