@@ -173,7 +173,7 @@ class RouterGateway:
         endpoints = ('issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri')
         if not all(isinstance(discovery.get(name), str) for name in endpoints):
             raise LoginRefused(LoginError.ROUTER_UNAVAILABLE, 'discovery: unreadable answer')
-        if discovery['issuer'].rstrip('/') != self.base_url:
+        if discovery['issuer'] != self.base_url:
             raise LoginRefused(LoginError.LOGIN_FAILED, f'discovery issuer {discovery["issuer"]!r} is not {self.base_url}')
         self._discovery = discovery
         self._discovery_until = time.monotonic() + DISCOVERY_CACHE_SECONDS
@@ -221,7 +221,6 @@ class RouterGateway:
 
     def complete_login(self, code: str, code_verifier: str, redirect_uri: str, nonce: str) -> Teacher:
         discovery = self._discover()
-        issuer = discovery['issuer']
         token_endpoint = discovery['token_endpoint']
         jwks_uri = discovery['jwks_uri']
 
@@ -247,14 +246,15 @@ class RouterGateway:
             raise LoginRefused(LoginError.LOGIN_FAILED, 'token: no id_token')
 
         jwks = self._get_json(jwks_uri)
-        claims = verify_id_token(id_token, jwks, issuer=issuer, audience=self.client_id)
+        claims = verify_id_token(id_token, jwks, issuer=self.base_url, audience=self.client_id)
         if claims.get('nonce') != nonce:
             raise LoginRefused(LoginError.LOGIN_FAILED, 'ID token nonce')
         return teacher_from_id_token(claims)
 
 
 def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> dict:
-    """Checks the signature against the router's JWKS, and `iss`, `aud`, `exp`, `iat`."""
+    """Checks the signature with the JWKS key that the header `kid` names, and `iss`, `aud`, `sub`,
+    `iat`, `exp` (router docs/contracts/id-token, router ADR 0110)."""
     try:
         header = jwt.get_unverified_header(id_token)
     except jwt.PyJWTError:
@@ -266,12 +266,14 @@ def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> di
     if not isinstance(keys, list):
         raise LoginRefused(LoginError.ROUTER_UNAVAILABLE, 'jwks: unreadable answer')
     kid = header.get('kid')
+    if not isinstance(kid, str) or not kid:
+        raise LoginRefused(LoginError.LOGIN_FAILED, 'ID token has no kid')
     for jwk in keys:
         if not isinstance(jwk, dict):
             continue
-        if kid is not None and jwk.get('kid') != kid:
+        if jwk.get('kid') != kid:
             continue
-        if jwk.get('alg') not in (None, alg):
+        if jwk.get('alg') != alg:
             continue
         try:
             key = jwt.PyJWK(jwk, algorithm=alg)
@@ -282,7 +284,7 @@ def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> di
                 audience=audience,
                 issuer=issuer,
                 leeway=CLOCK_LEEWAY_SECONDS,
-                options={'require': ['iss', 'aud', 'sub', 'exp']},
+                options={'require': ['iss', 'aud', 'sub', 'iat', 'exp']},
             )
         except jwt.PyJWTError:
             continue
@@ -660,6 +662,8 @@ def callback():
         or not code
         or not state
         or not secrets.compare_digest(state, str(pending.get('state', '')))
+        or not isinstance(pending.get('verifier'), str)
+        or not isinstance(pending.get('nonce'), str)
     ):
         return fail(LoginError.LOGIN_FAILED)
 
