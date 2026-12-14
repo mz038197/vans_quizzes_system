@@ -198,13 +198,13 @@ def signing_key():
     return private_key, {'keys': [jwk]}
 
 
-def _id_token(private_key, **overrides):
+def _id_token(private_key, headers=None, **overrides):
     now = int(time.time())
     claims = {'iss': ISSUER, 'aud': CLIENT_ID, 'sub': '42', 'name': '王老師', 'iat': now, 'exp': now + 300,
               'nonce': 'n1'}
     claims.update(overrides)
     claims = {k: v for k, v in claims.items() if v is not None}
-    return jwt.encode(claims, private_key, algorithm='RS256', headers={'kid': 'k1'})
+    return jwt.encode(claims, private_key, algorithm='RS256', headers={'kid': 'k1'} if headers is None else headers)
 
 
 class _FakeRouter(teacher_auth.RouterGateway):
@@ -244,10 +244,21 @@ def test_router_login_returns_the_teacher(signing_key):
     {'nonce': 'other'},
     {'sub': 'not-a-number'},
     {'exp': None},
+    {'iat': None},
 ])
 def test_router_login_refuses_a_bad_id_token(signing_key, overrides):
     private_key, jwks = signing_key
     gateway = _FakeRouter(jwks, token_body={'id_token': _id_token(private_key, **overrides)})
+    with pytest.raises(teacher_auth.LoginRefused) as refused:
+        gateway.complete_login(code='c', code_verifier='v', redirect_uri='r', nonce='n1')
+    assert refused.value.error is teacher_auth.LoginError.LOGIN_FAILED
+
+
+def test_router_login_refuses_a_token_without_kid(signing_key):
+    """The router contract (router ADR 0110): the key is the one that the header kid names.
+    The JWKS key would verify this token, but the token does not name it."""
+    private_key, jwks = signing_key
+    gateway = _FakeRouter(jwks, token_body={'id_token': _id_token(private_key, headers={})})
     with pytest.raises(teacher_auth.LoginRefused) as refused:
         gateway.complete_login(code='c', code_verifier='v', redirect_uri='r', nonce='n1')
     assert refused.value.error is teacher_auth.LoginError.LOGIN_FAILED

@@ -254,7 +254,8 @@ class RouterGateway:
 
 
 def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> dict:
-    """Checks the signature against the router's JWKS, and `iss`, `aud`, `exp`, `iat`."""
+    """Checks the signature with the JWKS key that the header `kid` names, and `iss`, `aud`, `sub`,
+    `iat`, `exp` (router docs/contracts/id-token, router ADR 0110)."""
     try:
         header = jwt.get_unverified_header(id_token)
     except jwt.PyJWTError:
@@ -266,10 +267,12 @@ def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> di
     if not isinstance(keys, list):
         raise LoginRefused(LoginError.ROUTER_UNAVAILABLE, 'jwks: unreadable answer')
     kid = header.get('kid')
+    if not isinstance(kid, str) or not kid:
+        raise LoginRefused(LoginError.LOGIN_FAILED, 'ID token has no kid')
     for jwk in keys:
         if not isinstance(jwk, dict):
             continue
-        if kid is not None and jwk.get('kid') != kid:
+        if jwk.get('kid') != kid:
             continue
         if jwk.get('alg') not in (None, alg):
             continue
@@ -282,7 +285,7 @@ def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> di
                 audience=audience,
                 issuer=issuer,
                 leeway=CLOCK_LEEWAY_SECONDS,
-                options={'require': ['iss', 'aud', 'sub', 'exp']},
+                options={'require': ['iss', 'aud', 'sub', 'iat', 'exp']},
             )
         except jwt.PyJWTError:
             continue
