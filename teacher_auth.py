@@ -266,10 +266,12 @@ def verify_id_token(id_token: str, jwks: dict, issuer: str, audience: str) -> di
     if not isinstance(keys, list):
         raise LoginRefused(LoginError.ROUTER_UNAVAILABLE, 'jwks: unreadable answer')
     kid = header.get('kid')
+    if not isinstance(kid, str) or not kid:
+        raise LoginRefused(LoginError.LOGIN_FAILED, 'ID token has no kid')
     for jwk in keys:
         if not isinstance(jwk, dict):
             continue
-        if kid is not None and jwk.get('kid') != kid:
+        if jwk.get('kid') != kid:
             continue
         if jwk.get('alg') not in (None, alg):
             continue
