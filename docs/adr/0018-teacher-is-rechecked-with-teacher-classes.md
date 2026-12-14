@@ -1,6 +1,6 @@
 # Each Teacher request asks the router's Teacher Classes
 
-Status: accepted. It replaces the "no Service Credential" part of ADR 0007. Amended by VC-237 for router ADR 0114 (a sign-out anywhere signs out everywhere within 60 seconds): the request carries `sid`, the answer `signed_out` signs the Teacher out, the Teacher cookie closes with the browser, and 登出 goes to the router.
+Status: accepted. It replaces the "no Service Credential" part of ADR 0007. Amended in December 2026 for router ADR 0114: a sign-out anywhere signs out everywhere within 60 seconds. The request now carries `sid`, and the answer `signed_out` signs the Teacher out. The Teacher cookie closes with the browser, and 登出 goes to the router.
 
 ADR 0007 kept the Teacher in a signed cookie for 12 hours and did not ask the router again. A Teacher who was disabled or lost the teacher role kept the Teacher pages and APIs for up to 12 hours. road-test and club-booking-board already ask the router on each Teacher request, so this system now does the same (VC-201).
 
@@ -14,9 +14,9 @@ Each request through `teacher_required` asks `POST {ROUTER_URL}/internal/teacher
 ## The Teacher cookie and 登出 (router ADR 0114)
 
 - `sid` is the `sid` claim of the teacher ID token: the id of the Router Sign-in that made the token. The signed Teacher cookie keeps `sid` next to the router user id. A sign-in whose ID token has no integer `sid` fails with `?error=login_failed`.
-- A Teacher cookie with no `sid`, such as a cookie from before VC-237, counts as signed out. Each Teacher signs in once more after the deploy.
+- A Teacher cookie with no `sid`, such as a cookie from before VC-237, counts as signed out. This system clears it as for `signed_out` and does not ask the router. Each Teacher signs in once more after the deploy.
 - The Teacher cookie has no `Max-Age`, and this system does not check its age. It closes with the browser. The Router Sign-in sets the real limit, two hours, through `signed_out`.
-- 登出 (`POST /auth/logout`) keeps the `Origin` check. It clears the Teacher cookie, then sends the browser with a 303 to the router's `end_session_endpoint` from discovery, with `client_id` and `post_logout_redirect_uri` (this site's home page). When discovery does not answer, it uses `{ROUTER_URL}/oauth/logout`. The router ends the Router Sign-in and sends the browser to Google's sign-out, not back to this site.
+- 登出 (`POST /auth/logout`) keeps the `Origin` check. It clears the Teacher cookie. Then it sends the browser with a 303 to the router's `end_session_endpoint` from discovery. The URL has `client_id` and `post_logout_redirect_uri`, which is this site's home page. When discovery does not answer, it uses `{ROUTER_URL}/oauth/logout`. The router ends the Router Sign-in. Then the router sends the browser to Google's sign-out, not back to this site.
 - In development, the fake router makes a new `sid` for each sign-in, and 登出 goes back to the home page.
 
 ## Considered Options
