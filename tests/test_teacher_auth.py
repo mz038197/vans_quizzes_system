@@ -244,6 +244,7 @@ def test_router_login_returns_the_teacher(signing_key):
     {'nonce': 'other'},
     {'sub': 'not-a-number'},
     {'exp': None},
+    {'iat': None},
 ])
 def test_router_login_refuses_a_bad_id_token(signing_key, overrides):
     private_key, jwks = signing_key
