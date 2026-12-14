@@ -111,6 +111,25 @@ def test_callback_without_login_cookie_fails(client):
     assert _location(response) == '/?error=login_failed'
 
 
+def test_callback_with_a_pending_login_without_nonce_fails(client):
+    start = client.get('/auth/login')
+    params = _query(_location(start))
+    approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
+    cookie = client.get_cookie(teacher_auth.LOGIN_COOKIE, path=teacher_auth.LOGIN_COOKIE_PATH)
+    with app_module.app.app_context():
+        serializer = teacher_auth._serializer(teacher_auth.LOGIN_COOKIE_SALT)
+        pending = serializer.loads(cookie.value)
+        del pending['nonce']  # a login cookie from before the nonce change
+        old_cookie = serializer.dumps(pending)
+    client.set_cookie(teacher_auth.LOGIN_COOKIE, old_cookie, path=teacher_auth.LOGIN_COOKIE_PATH)
+
+    response = client.get(_location(approved)[len(OWN_ORIGIN):])
+
+    assert response.status_code == 302
+    assert _location(response) == '/?error=login_failed'
+    assert client.get('/teacher-dashboard').status_code == 302
+
+
 def test_router_unreachable_shows_the_notice(client, monkeypatch):
     settings = app_module.app.extensions['teacher_auth']
 
@@ -198,20 +217,22 @@ def signing_key():
     return private_key, {'keys': [jwk]}
 
 
-def _id_token(private_key, headers=None, **overrides):
+def _id_token(private_key, kid='k1', **overrides):
+    """A router ID token signed with `private_key`. A claim or `kid` that is None is left out."""
     now = int(time.time())
     claims = {'iss': ISSUER, 'aud': CLIENT_ID, 'sub': '42', 'name': '王老師', 'iat': now, 'exp': now + 300,
               'nonce': 'n1'}
     claims.update(overrides)
     claims = {k: v for k, v in claims.items() if v is not None}
-    return jwt.encode(claims, private_key, algorithm='RS256', headers={'kid': 'k1'} if headers is None else headers)
+    return jwt.encode(claims, private_key, algorithm='RS256', headers={} if kid is None else {'kid': kid})
 
 
 class _FakeRouter(teacher_auth.RouterGateway):
     """RouterGateway with the HTTP layer replaced by canned answers."""
 
-    def __init__(self, jwks, token_status=200, token_body=None):
+    def __init__(self, jwks, token_status=200, token_body=None, issuer=ISSUER):
         super().__init__(ISSUER, CLIENT_ID, 'client-secret')
+        self.issuer = issuer  # the discovery issuer
         self.jwks = jwks
         self.token_status = token_status
         self.token_body = token_body
@@ -219,7 +240,7 @@ class _FakeRouter(teacher_auth.RouterGateway):
 
     def _request(self, url, data=None):
         if url.endswith('/.well-known/openid-configuration'):
-            return 200, json.dumps({'issuer': ISSUER, 'authorization_endpoint': ISSUER + '/oauth/authorize',
+            return 200, json.dumps({'issuer': self.issuer, 'authorization_endpoint': ISSUER + '/oauth/authorize',
                                     'token_endpoint': ISSUER + '/oauth/token',
                                     'jwks_uri': ISSUER + '/oauth/jwks'}).encode()
         if url.endswith('/oauth/jwks'):
@@ -245,6 +266,11 @@ def test_router_login_returns_the_teacher(signing_key):
     {'sub': 'not-a-number'},
     {'exp': None},
     {'iat': None},
+    # The configured router URL, without a trailing /, is the expected iss (router ADR 0110).
+    pytest.param({'iss': ISSUER + '/'}, id='iss-with-trailing-slash'),
+    # The key is the one that the header kid names. The JWKS key would verify this token,
+    # but the token does not name it (router ADR 0110).
+    pytest.param({'kid': None}, id='no-kid'),
 ])
 def test_router_login_refuses_a_bad_id_token(signing_key, overrides):
     private_key, jwks = signing_key
@@ -254,11 +280,25 @@ def test_router_login_refuses_a_bad_id_token(signing_key, overrides):
     assert refused.value.error is teacher_auth.LoginError.LOGIN_FAILED
 
 
-def test_router_login_refuses_a_token_without_kid(signing_key):
-    """The router contract (router ADR 0110): the key is the one that the header kid names.
-    The JWKS key would verify this token, but the token does not name it."""
+@pytest.mark.parametrize('alg', [None, 'RS512'], ids=['no-alg', 'another-alg'])
+def test_router_login_refuses_when_the_jwks_key_alg_is_not_the_header_alg(signing_key, alg):
+    """The JWKS key that the kid names must have an alg, equal to the header alg (router ADR 0110)."""
     private_key, jwks = signing_key
-    gateway = _FakeRouter(jwks, token_body={'id_token': _id_token(private_key, headers={})})
+    key = {k: v for k, v in jwks['keys'][0].items() if k != 'alg'}
+    if alg is not None:
+        key['alg'] = alg
+    gateway = _FakeRouter({'keys': [key]}, token_body={'id_token': _id_token(private_key)})
+    with pytest.raises(teacher_auth.LoginRefused) as refused:
+        gateway.complete_login(code='c', code_verifier='v', redirect_uri='r', nonce='n1')
+    assert refused.value.error is teacher_auth.LoginError.LOGIN_FAILED
+
+
+def test_router_login_refuses_a_discovery_issuer_with_a_trailing_slash(signing_key):
+    """The discovery issuer must equal the configured router URL exactly (router ADR 0110),
+    even when the token names the same issuer as discovery."""
+    private_key, jwks = signing_key
+    gateway = _FakeRouter(jwks, token_body={'id_token': _id_token(private_key, iss=ISSUER + '/')},
+                          issuer=ISSUER + '/')
     with pytest.raises(teacher_auth.LoginRefused) as refused:
         gateway.complete_login(code='c', code_verifier='v', redirect_uri='r', nonce='n1')
     assert refused.value.error is teacher_auth.LoginError.LOGIN_FAILED
