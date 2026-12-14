@@ -206,7 +206,9 @@ PR 加了新的必填環境變數時，做這些步驟：
 ### 教師登入
 
 - 老師在首頁按「用 Google 登入（vcrouter）」，經 router 登入。只有在 router 有 teacher 或 admin 角色的人能登入。
-- 老師 cookie 有效 12 小時。老師的每個頁面和 API 請求，都問 router 的 Teacher Classes 這位老師是否還有效。router 說「有效」的結果保存 60 秒。
+- 老師 cookie 存 router 使用者編號和 Router Sign-in 的 `sid`，關瀏覽器就失效。老師的每個頁面和 API 請求，都帶 `sid` 問 router 的 Teacher Classes 這位老師是否還有效。router 說「有效」的結果保存 60 秒。沒有 `sid` 的舊 cookie 當作登出。
+- router 回 `signed_out`（在任何地方登出、或 Router Sign-in 過了 2 小時）時，quizzes 清掉老師 cookie，回到首頁並顯示提示。
+- 按「登出」時，quizzes 清掉老師 cookie，再轉到 router 的登出端點（`/oauth/logout`）。router 結束 Router Sign-in，再轉到 Google 登出。
 - router 說老師被停用或沒有 teacher 角色時，quizzes 清掉老師 cookie，回到首頁並顯示提示。router 連不上時，quizzes 拒絕這個請求，但不登出老師。
 - 學生不登入。學生用課堂連結 `/quiz/<課堂代碼>` 作答，只能在課堂的時間內作答，交卷後拿到不能猜的成績連結 `/result/<result_token>`（ADR 0008）。
 - 本機開發不必跑 router：沒有設定 `ROUTER_URL` 時，`/auth/login` 會轉到 `/dev/fake-router/authorize`，輸入任意 router 使用者編號即可登入。正式環境沒有這一頁。

@@ -1,6 +1,6 @@
 # Teacher identity comes from the router; this system keeps no accounts
 
-Status: accepted. ADR 0018 replaces the part that says this system does not ask the router again and needs no Service Credential.
+Status: accepted. ADR 0018 replaces the part that says this system does not ask the router again and needs no Service Credential. ADR 0018 also replaces the 12-hour Teacher cookie. Since router ADR 0114, the cookie also keeps the Router Sign-in id `sid`. The cookie closes with the browser, and 登出 goes on to the router's end-session endpoint.
 
 Teachers sign in through vans_coding_router with the `openid teacher` scope (router ADR 0094): Google only, and only for a holder of the teacher or admin role. The router returns an ID token with the router user id and Display Name, and this system keeps both in a signed cookie for 12 hours. It does not ask the router again during those 12 hours. `QuizBank.teacher_id` holds the router user id. The `user` table, passwords, emails, `/register`, and `/login` are gone. Students do not sign in: they still open a Quiz Bank by its access code and type their own name.
 
@@ -18,4 +18,4 @@ An admin is a Teacher like any other and sees only the Quiz Banks they own. This
 - To give another person access, give that person the teacher role on the router.
 - A one-time startup move gave every Quiz Bank to the router user id in `QUIZZES_OWNER_ROUTER_USER_ID` and dropped the `user` table. Production ran it on 2026-11-27, and its code was then removed. A database from before PR #1 must run that move and the `result_token` backfill (ADR 0008) from git history first.
 - A `SECRET_KEY` that is missing, left at the default, or shorter than 32 characters stops the app from starting in production, because that key signs the Teacher cookie.
-- Teacher writes are refused unless `Origin` is this site's own origin. `SameSite=Lax` alone does not stop a request from another `*.vanscoding.com` site.
+- Teacher writes are refused unless `Origin` is this site's own origin. `SameSite=Lax` alone does not stop a request from another `*.vanscoding.com` site. 登出 (`POST /auth/logout`) has the same `Origin` check.

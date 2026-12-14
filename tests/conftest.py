@@ -1,6 +1,7 @@
 import os
 import re
 import tempfile
+from pathlib import Path
 from datetime import datetime, timedelta
 
 import pytest
@@ -16,7 +17,10 @@ import app as app_module  # noqa: E402
 import teacher_auth  # noqa: E402
 
 TEACHER_ROUTER_ID = 42
+ROUTER_SIGN_IN_ID = 9001
 OWN_ORIGIN = 'http://localhost'
+# Copies of the router's docs/contracts examples (router ADR 0094, ADR 0110, ADR 0114).
+ROUTER_CONTRACTS = Path(__file__).parent / 'fixtures' / 'router_contracts'
 
 
 @pytest.fixture
@@ -74,10 +78,18 @@ def auth_client(client):
     return client
 
 
-def sign_in(client, user_id, name='測試老師'):
+def sign_in(client, user_id, name='測試老師', sid=ROUTER_SIGN_IN_ID):
+    """Signs `client` in as a Teacher. `sid` is the Router Sign-in id."""
+    teacher = teacher_auth.Teacher(user_id=user_id, display_name=name, sid=sid)
     with app_module.app.test_request_context():
-        value = teacher_auth.sign_teacher_cookie(teacher_auth.Teacher(user_id=user_id, display_name=name))
+        value = teacher_auth.sign_teacher_cookie(teacher)
     client.set_cookie(teacher_auth.TEACHER_COOKIE, value)
+
+
+def teacher_cookie_cleared(response):
+    """True when `response` deletes the Teacher cookie."""
+    return any(header.startswith(f'{teacher_auth.TEACHER_COOKIE}=;') and 'Max-Age=0' in header
+               for header in response.headers.getlist('Set-Cookie'))
 
 
 # ---- Class Sessions (ticket 09, issue #11) ----
