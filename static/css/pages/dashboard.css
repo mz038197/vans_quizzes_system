@@ -43,7 +43,7 @@
 }
 .scard.live .sp { background: var(--success); color: var(--on-primary); }
 .scard.live .nm { font-size: var(--fs-xl); }
-/* --muted is only for a white or a grey background. */
+/* --muted is only for --surface and --bg (DESIGN.md). */
 .scard.live :is(.bk, .bk-more, .tm, .btn-icon) { color: var(--text); }
 .scard.soon [data-qr] { color: var(--primary); }
 .scard .btn-icon { width: var(--tap); min-height: var(--tap); margin: calc(var(--s1) * -1) calc(var(--s1) * -1) calc(var(--s1) * -1) 0; }
