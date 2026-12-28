@@ -1,5 +1,5 @@
 /*
- * Shared layout and components, style A (`clean`).
+ * Shared layout and components, style A (DESIGN.md).
  * Uses only the tokens in tokens.css: no raw colours here.
  * Page-only rules go in a page stylesheet (static/css/pages/<page>.css), not here.
  * Catalogue of classes: see the comment headers below and the handoff notes.
@@ -12,7 +12,7 @@ body {
   margin: 0;
   font-family: var(--font);
   font-size: var(--fs-sm);
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--text);
   background: var(--bg);
 }

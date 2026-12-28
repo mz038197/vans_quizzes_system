@@ -106,6 +106,13 @@ def test_every_page_has_the_vcquiz_favicon(auth_client, client):
     xml.dom.minidom.parseString(icon.data)  # a browser shows no icon for an SVG that is not well-formed XML
 
 
+def test_favicon_node_has_the_primary_blue(client):
+    """A favicon cannot read CSS variables, so its blue is a copy of the --primary token."""
+    primary = re.search(r'--primary:\s*(#[0-9a-fA-F]{6})', _html(client.get('/static/css/tokens.css'))).group(1)
+    node = re.search(r'<path [^>]*fill="(#[0-9a-fA-F]{6})"', _html(client.get('/static/img/favicon.svg'))).group(1)
+    assert node.upper() == primary.upper()
+
+
 def test_tab_title_is_the_page_name_then_vcquiz(auth_client):
     assert _title(_html(auth_client.get('/teacher-dashboard'))) == '教學儀表板 · VCQuiz'
     assert _title(_html(auth_client.get('/quiz-banks'))) == '題庫 · VCQuiz'
