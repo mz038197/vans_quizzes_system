@@ -24,6 +24,8 @@ body.sign-in { background: var(--hero-bg); }
   font-size: var(--fs-md); font-weight: 500;
 }
 .lp-btn:hover { background: var(--hero-fg-hover); color: var(--hero-bg); }
+/* --focus is too dark on --hero-bg. */
+.lp-btn:focus-visible { outline-color: var(--hero-fg); }
 .lp-hint { color: var(--hero-muted); font-size: var(--fs-sm); margin-top: var(--s1-5); }
 
 /* ---- breathing glows (JS adds .lp-blob elements) ---- */

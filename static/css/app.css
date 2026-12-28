@@ -355,6 +355,8 @@ body.has-dialog { overflow: hidden; }
   border-radius: var(--r-sm); min-height: 32px; padding: 0 var(--s1); font-weight: 600;
 }
 .toast .toast-x { background: transparent; border: 0; color: inherit; opacity: .8; min-height: 32px; padding: 0 var(--s0); }
+/* --focus is too dark on a message, and the opacity makes the outline weaker. */
+.toast .toast-x:focus-visible { outline-color: var(--on-primary); opacity: 1; }
 
 /* ===== Responsive ===== */
 @media (max-width: 900px) {

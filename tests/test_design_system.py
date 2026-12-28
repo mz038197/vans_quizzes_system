@@ -152,6 +152,26 @@ def test_focus_outline_is_visible(client):
     assert re.search(r':focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus\)', css)
 
 
+@pytest.mark.parametrize('path, button, background', [
+    ('/static/css/pages/sign_in.css', '.lp-btn', '--hero-bg'),  # on the dark green page
+    ('/static/css/app.css', '.toast .toast-x', '--danger'),     # on a red error message
+    ('/static/css/app.css', '.toast .toast-x', '--text'),       # on every other message
+])
+def test_focus_outline_is_visible_on_a_dark_background(client, path, button, background):
+    """--focus is dark, so these buttons have their own light outline. WCAG 2.2 asks for a contrast of 3."""
+    rule = re.search(re.escape(button) + r':focus-visible \{([^}]*)\}', _text(client.get(path)))
+    assert rule, f'{button} has no focus style of its own'
+    outline = re.search(r'outline-color: var\((--[\w-]+)\)', rule.group(1)).group(1)
+    tokens = _text(client.get('/static/css/tokens.css'))
+    assert _contrast(_colour(tokens, outline), _colour(tokens, background)) >= 3
+
+
+def test_focused_close_button_of_a_message_is_not_see_through(client):
+    """The button has an opacity of .8, which also makes its outline weaker."""
+    rule = re.search(r'\.toast \.toast-x:focus-visible \{([^}]*)\}', _text(client.get('/static/css/app.css')))
+    assert rule and re.search(r'opacity: 1;', rule.group(1))
+
+
 def test_body_text_has_the_line_height_for_chinese(client):
     css = _text(client.get('/static/css/app.css'))
     assert re.search(r'^body \{[^}]*line-height: 1\.6;', css, re.M)
