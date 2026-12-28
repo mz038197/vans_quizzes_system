@@ -157,6 +157,15 @@ def test_body_text_has_the_line_height_for_chinese(client):
     assert re.search(r'^body \{[^}]*line-height: 1\.6;', css, re.M)
 
 
+def test_selected_code_piece_is_readable_on_the_focus_colour(client):
+    """The Parsons editor fills a selected piece with --focus, so its text must be light."""
+    rule = re.search(r'\.pze-selecting \{([^}]*)\}', _text(client.get('/static/css/parsons.css'))).group(1)
+    tokens = _text(client.get('/static/css/tokens.css'))
+    background = re.search(r'background: var\((--[\w-]+)\)', rule).group(1)
+    text = re.search(r'(?<![\w-])color: var\((--[\w-]+)\)', rule).group(1)
+    assert _contrast(_colour(tokens, text), _colour(tokens, background)) >= 4.5
+
+
 def _all_pages(auth_client):
     qb = auth_client._ids['quiz_bank_id']
     token = _submission_token(auth_client)
