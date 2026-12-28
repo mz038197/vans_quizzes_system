@@ -91,7 +91,7 @@
 .pze-tok { display: inline-block; vertical-align: middle; border: 0; margin: 0; padding: var(--s0) 0; min-width: 0; line-height: 1.5; background: none; font: inherit; color: var(--text); cursor: pointer; white-space: pre; }
 button.pze-tok:hover { box-shadow: inset 0 -2px 0 var(--primary); }
 .pze-tok.pze-in { background: var(--primary-strong); color: var(--on-primary); }
-.pze-tok.pze-selecting { background: var(--focus); color: var(--text); }
+.pze-tok.pze-selecting { background: var(--focus); color: var(--on-primary); }
 .pze-note { flex-basis: 100%; margin: 0; }
 .pze-warn { color: var(--text); font-size: var(--fs-sm); margin-top: var(--s1); }
 

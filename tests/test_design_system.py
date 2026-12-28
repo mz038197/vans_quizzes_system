@@ -10,7 +10,7 @@ import pytest
 from conftest import live_code, sign_in, TEACHER_ROUTER_ID
 
 REQUIRED_TOKENS = [
-    # colours (clean spec)
+    # colours (DESIGN.md)
     '--primary', '--primary-hover', '--primary-soft', '--secondary',
     '--success', '--success-soft', '--warning', '--warning-soft', '--danger', '--danger-soft',
     '--surface', '--bg', '--border', '--text', '--muted', '--focus',
@@ -49,7 +49,37 @@ def test_token_stylesheet_defines_every_token(client):
     css = _text(client.get('/static/css/tokens.css'))
     for token in REQUIRED_TOKENS:
         assert re.search(re.escape(token) + r'\s*:', css), token
-    assert '#3B82F6' in css.upper()
+
+
+def _colour(css, token):
+    return re.search(r'(?<![\w-])' + re.escape(token) + r'\s*:\s*(#[0-9a-fA-F]{6})\b', css).group(1).upper()
+
+
+def _contrast(one, other):
+    """The WCAG 2.2 contrast ratio of two #RRGGBB colours."""
+    def luminance(colour):
+        parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    light, dark = sorted((luminance(one), luminance(other)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+@pytest.mark.parametrize('token, value', [
+    ('--primary', '#2563EB'), ('--primary-hover', '#1D4ED8'), ('--success', '#15803D'),
+    ('--warning', '#B45309'), ('--focus', '#2563EB'),
+    # labels and the sign-in background keep their own colours
+    ('--type-single', '#3B82F6'), ('--type-dd', '#D97706'), ('--type-parsons', '#16A34A'),
+    ('--f-blue', '#3B82F6'), ('--f-green', '#16A34A'), ('--f-amber', '#D97706'),
+    ('--hero-bg', '#0F2A24'), ('--glow-1', '#3B82F6'), ('--glow-5', '#16A34A'),
+])
+def test_token_has_the_agreed_colour(client, token, value):
+    assert _colour(_text(client.get('/static/css/tokens.css')), token) == value
+
+
+@pytest.mark.parametrize('token', ['--primary', '--success', '--warning'])
+def test_coloured_text_is_readable_on_white(client, token):
+    assert _contrast(_colour(_text(client.get('/static/css/tokens.css')), token), '#FFFFFF') >= 4.5
 
 
 TEACHER_PAGES = [
@@ -120,6 +150,20 @@ def test_buttons_and_inputs_are_at_least_40px_high(client):
 def test_focus_outline_is_visible(client):
     css = _text(client.get('/static/css/app.css'))
     assert re.search(r':focus-visible\s*\{[^}]*outline:\s*3px solid var\(--focus\)', css)
+
+
+def test_body_text_has_the_line_height_for_chinese(client):
+    css = _text(client.get('/static/css/app.css'))
+    assert re.search(r'^body \{[^}]*line-height: 1\.6;', css, re.M)
+
+
+def test_selected_code_piece_is_readable_on_the_focus_colour(client):
+    """The Parsons editor fills a selected piece with --focus, so its text must be light."""
+    rule = re.search(r'\.pze-selecting \{([^}]*)\}', _text(client.get('/static/css/parsons.css'))).group(1)
+    tokens = _text(client.get('/static/css/tokens.css'))
+    background = re.search(r'background: var\((--[\w-]+)\)', rule).group(1)
+    text = re.search(r'(?<![\w-])color: var\((--[\w-]+)\)', rule).group(1)
+    assert _contrast(_colour(tokens, text), _colour(tokens, background)) >= 4.5
 
 
 def _all_pages(auth_client):
