@@ -21,7 +21,7 @@ A throwaway prototype compared square dots first, and then round dots. The proto
 
 ## Two exceptions to the design system
 
-The design system (`.claude/skills/design-system/SKILL.md`) does not allow two parts of this wordmark. Both are accepted on purpose:
+Two parts of this wordmark do not follow the general rules of the design system (`DESIGN.md`). Both are accepted on purpose:
 
 1. **The sign-in animation loops with no pause control.** The design system asks for WCAG 2.2 AA. WCAG 2.2.2 (Pause, Stop, Hide) asks for a way to stop motion that starts by itself, lasts more than 5 s and is shown next to other content. The Teacher chose to keep the loop, the same as the VCRouter runner. The limits:
    - It is only on the sign-in page. A Teacher sees that page for a short time before sign-in. The top bars, where the Teacher and the Student work, do not move.
