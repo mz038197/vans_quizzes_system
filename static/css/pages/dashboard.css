@@ -1,11 +1,25 @@
-/* 儀表板 page (ticket 06, #8). Tokens only. */
+/* 儀表板 page (ticket 06, #8; VC-744). Tokens only. The rules are in DESIGN.md, "The dashboard". */
+
+/* A pressed button gets darker. */
+.page .btn:active { filter: brightness(.88); }
+
+/* The rows are not links, so they do not change under the pointer. */
+.page .table tbody tr:hover { background: none; }
+
 .dash-attn { margin-bottom: var(--s3); }
 .dash-attn .panel-h h2 { display: flex; align-items: center; gap: var(--s1); }
 .dash-attn td.act { text-align: right; white-space: nowrap; }
 
+/* 上課發題 at the right, 最近的作答 at the left. The class code fits in the closed list. */
+.grid-main-side { grid-template-columns: minmax(0, 1fr) 416px; }
+.dash-qr { grid-area: 1 / 2; }
+.dash-recent { grid-area: 1 / 1; }
+.dash-recent .score { text-align: right; }
+.dash-recent :is(.t-title, .score, .when) { white-space: nowrap; }
+
 /* 上課發題 panel */
 .qr-box { padding: var(--s2) var(--s3) var(--s3); display: grid; gap: var(--s1-5); justify-items: center; }
-.qr-box select { width: 100%; }
+.qr-box select { width: 100%; padding-right: var(--s1); }
 .qr-img { width: 184px; height: 184px; display: grid; place-items: center; }
 .qr-img svg { width: 100%; height: 100%; }
 .qr-url { color: var(--muted); font-size: var(--fs-sm); text-align: center; word-break: break-all; }
@@ -15,31 +29,44 @@
 
 /* 進行中・即將開始的課堂 cards (ticket 13, #15) */
 .dash-sessions { margin-bottom: var(--s3); }
-.section-title { font-size: var(--fs-md); margin: var(--s2) 0 var(--s1); }
-.sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s2); }
+.dash-sessions .empty { padding: var(--s2) var(--s3); }
+.section-title { font-size: var(--fs-lg); margin: 0 0 var(--s1-5); }
+/* A live Class Session takes two of the four columns. */
+.sgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
 .scard {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
-  padding: var(--s2); display: grid; gap: var(--s1); align-content: start;
+  padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1);
 }
-.scard.live { border-color: var(--success-line); box-shadow: inset 3px 0 0 var(--success); }
+.scard.live {
+  grid-column: span 2; padding: var(--s2) var(--s3) var(--s3);
+  background: var(--success-soft); border-color: var(--success);
+}
+.scard.live .sp { background: var(--success); color: var(--on-primary); }
+.scard.live .nm { font-size: var(--fs-xl); }
+/* --muted is only for a white or a grey background. */
+.scard.live :is(.bk, .bk-more, .tm, .btn-icon) { color: var(--text); }
+.scard.soon [data-qr] { color: var(--primary); }
+.scard .btn-icon { width: var(--tap); min-height: var(--tap); margin: calc(var(--s1) * -1) calc(var(--s1) * -1) calc(var(--s1) * -1) 0; }
 /* The status pill, and 編輯課堂 at the right. */
 .scard .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); }
 .scard .nm { font-size: var(--fs-md); font-weight: 600; margin: var(--s0) 0 var(--s0); }
+.scard.soon .t-sub { color: var(--muted); }
 .scard .bk { list-style: none; margin: 0; padding: 0; color: var(--muted); font-size: var(--fs-sm); }
 .scard .bk li { line-height: 1.6; }
 .scard .bk i { width: 14px; }
 .scard .tm {
-  display: flex; justify-content: space-between; gap: var(--s1);
+  margin-top: auto; display: flex; justify-content: space-between; gap: var(--s1);
   color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
 }
 .scard .pg {
-  appearance: none; width: 100%; height: 4px; border: 0; border-radius: var(--r-pill);
-  background: var(--bg); overflow: hidden; color: var(--success);
+  --track: color-mix(in srgb, var(--success) 24%, var(--surface));
+  appearance: none; width: 100%; height: 6px; margin-bottom: var(--s0); border: 0; border-radius: var(--r-pill);
+  background: var(--track); overflow: hidden; color: var(--success);
 }
-.scard .pg::-webkit-progress-bar { background: var(--bg); }
+.scard .pg::-webkit-progress-bar { background: var(--track); }
 .scard .pg::-webkit-progress-value { background: var(--success); }
 .scard .pg::-moz-progress-bar { background: var(--success); }
-.scard .acts { display: flex; gap: var(--s0); }
+.scard .acts { display: flex; gap: var(--s1); }
 .scard .acts .btn { flex: 1; justify-content: center; }
 
 .scard .bk-more { color: var(--muted); font-size: var(--fs-sm); }
@@ -47,3 +74,45 @@
 .scard .bk-more summary::-webkit-details-marker { display: none; }
 .scard .bk-more .bk-chev { margin-left: auto; font-size: var(--fs-xs); transition: transform var(--ease); }
 .scard .bk-more[open] .bk-chev { transform: rotate(180deg); }
+
+/* The four numbers: one low strip under the Class Sessions. */
+.kpis { gap: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.kpi, a.kpi {
+  display: grid; grid-template-columns: auto 1fr; column-gap: var(--s1-5); align-content: center;
+  padding: var(--s1-5) var(--s2); background: none; border: 0; border-radius: 0;
+}
+.kpi + .kpi { border-left: 1px solid var(--border); }
+.kpi .v { grid-area: 1 / 1 / 3 / 2; align-self: center; margin: 0; font-size: var(--fs-xl); line-height: 1.3; }
+.kpi .k { grid-area: 1 / 2; color: var(--text); font-weight: 500; }
+.kpi .d { grid-area: 2 / 2; }
+a.kpi .d { color: var(--primary); }
+a.kpi:hover { background: var(--primary-soft); }
+a.kpi:focus-visible { outline-offset: -3px; }
+
+/* Four columns are too narrow for two buttons in a card here. */
+@media (max-width: 1100px) {
+  .sgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-recent :is(th, td) { padding-left: var(--s1); padding-right: var(--s1); }
+  .dash-recent :is(th, td):first-child { padding-left: var(--s3); }
+  .dash-recent :is(th, td):last-child { padding-right: var(--s3); }
+}
+@media (max-width: 900px) {
+  .grid-main-side { grid-template-columns: minmax(0, 1fr); }
+  .dash-qr, .dash-recent { grid-area: auto; }
+  .kpi:nth-child(odd) { border-left: 0; }
+  .kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 760px) {
+  .sgrid { grid-template-columns: minmax(0, 1fr); }
+  .scard.live { grid-column: auto; padding: var(--s2); }
+  .scard.live .nm { font-size: var(--fs-lg); }
+  .kpi, a.kpi { column-gap: var(--s1); padding: var(--s1-5); }
+  .page .panel-h { padding: var(--s1-5) var(--s2); }
+  .qr-box { padding: var(--s2); }
+  .dash-recent :is(th, td):first-child { padding-left: var(--s2); }
+  .dash-recent :is(th, td):last-child { padding-right: var(--s2); }
+  .dash-attn tr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: var(--s1-5) var(--s2); }
+  .dash-attn tr + tr { border-top: 1px solid var(--border); }
+  .dash-attn .table td { padding: 0; border: 0; height: auto; }
+  .dash-attn td.act { grid-area: 1 / 2 / 3 / 3; }
+}
