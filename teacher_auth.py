@@ -687,12 +687,20 @@ teacher_auth = Blueprint('teacher_auth', __name__)
 def login():
     next_path = safe_next(request.args.get('next'))
     if current_teacher() is not None:
-        return redirect(next_path)
+        response = redirect(next_path)
+        response.delete_cookie(LOGIN_COOKIE, path=LOGIN_COOKIE_PATH)
+        return response
     state = secrets.token_urlsafe(24)
     verifier = secrets.token_urlsafe(48)
     nonce = secrets.token_urlsafe(24)
     pending = _serializer(LOGIN_COOKIE_SALT).dumps(
-        {'state': state, 'verifier': verifier, 'nonce': nonce, 'next': next_path}
+        {
+            'state': state,
+            'verifier': verifier,
+            'nonce': nonce,
+            'next': next_path,
+            'retried': request.args.get('retry') == '1',
+        }
     )
     try:
         authorize_url = _settings().gateway.authorize_url(
@@ -711,41 +719,60 @@ def login():
 
 @teacher_auth.route(CALLBACK_PATH)
 def callback():
-    def fail(error: LoginError):
-        response = redirect(url_for('index', error=error.value))
-        response.delete_cookie(LOGIN_COOKIE, path=LOGIN_COOKIE_PATH)
-        return response
-
     try:
         pending = _serializer(LOGIN_COOKIE_SALT).loads(request.cookies.get(LOGIN_COOKIE, ''), max_age=LOGIN_SECONDS)
     except BadSignature:
         pending = None
+    pending_dict = pending if isinstance(pending, dict) else None
+    next_path = safe_next(pending_dict.get('next') if pending_dict else None)
+    cancelled = bool(request.args.get('error'))
+    retried = bool(pending_dict and pending_dict.get('retried') is True)
+
+    def fail(error: LoginError):
+        # A duplicate callback can arrive after the first one already signed the Teacher in.
+        if not cancelled and current_teacher() is not None:
+            response = redirect(next_path)
+            response.delete_cookie(LOGIN_COOKIE, path=LOGIN_COOKIE_PATH)
+            return response
+        # One automatic retry. A cancel, or a second failure, shows the notice.
+        if not cancelled and pending_dict is not None and not retried:
+            return redirect(url_for('teacher_auth.login', next=next_path, retry='1'))
+        response = redirect(url_for('index', error=error.value))
+        response.delete_cookie(LOGIN_COOKIE, path=LOGIN_COOKIE_PATH)
+        return response
+
     code = request.args.get('code')
     state = request.args.get('state')
     if (
-        not isinstance(pending, dict)
+        cancelled
+        or pending_dict is None
         or not code
         or not state
-        or not secrets.compare_digest(state, str(pending.get('state', '')))
-        or not isinstance(pending.get('verifier'), str)
-        or not isinstance(pending.get('nonce'), str)
+        or not secrets.compare_digest(state, str(pending_dict.get('state', '')))
+        or not isinstance(pending_dict.get('verifier'), str)
+        or not isinstance(pending_dict.get('nonce'), str)
     ):
         return fail(LoginError.LOGIN_FAILED)
 
     try:
         teacher = _settings().gateway.complete_login(
             code=code,
-            code_verifier=pending['verifier'],
+            code_verifier=pending_dict['verifier'],
             redirect_uri=callback_url(),
-            nonce=pending['nonce'],
+            nonce=pending_dict['nonce'],
         )
     except LoginRefused as refused:
         logger.warning('Teacher login refused: %s', refused)
         return fail(refused.error)
 
-    response = redirect(safe_next(pending.get('next')))
+    response = redirect(next_path)
     response.set_cookie(TEACHER_COOKIE, sign_teacher_cookie(teacher), **_cookie_kwargs(None))
-    response.delete_cookie(LOGIN_COOKIE, path=LOGIN_COOKIE_PATH)
+    # Keep `next` so a duplicate callback can still return to the original page.
+    response.set_cookie(
+        LOGIN_COOKIE,
+        _serializer(LOGIN_COOKIE_SALT).dumps({'next': next_path}),
+        **_cookie_kwargs(LOGIN_SECONDS, LOGIN_COOKIE_PATH),
+    )
     return response
 
 

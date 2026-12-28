@@ -80,6 +80,39 @@ def test_cookie_has_no_age_limit_of_its_own(client, monkeypatch):
 
 # --- sign-in flow (development fake router) -------------------------------
 
+def _approve_fake_login(client, next_path=None, user_id='42', display_name='王老師'):
+    """Starts sign-in, accepts it on the fake router, and returns the callback URL."""
+    start = '/auth/login' if not next_path else f'/auth/login?next={next_path}'
+    params = _query(_location(client.get(start)))
+    approved = client.post(
+        '/dev/fake-router/authorize',
+        data={**params, 'user_id': user_id, 'display_name': display_name},
+    )
+    return _location(approved)
+
+
+def _use_code_once(monkeypatch):
+    """The fake router accepts a code more than once. The real router does not."""
+    settings = app_module.app.extensions['teacher_auth']
+    real = settings.gateway.complete_login
+    used = set()
+
+    def complete_login(**kwargs):
+        code = kwargs['code']
+        if code in used:
+            raise teacher_auth.LoginRefused(teacher_auth.LoginError.LOGIN_FAILED, 'token: HTTP 400')
+        used.add(code)
+        return real(**kwargs)
+
+    monkeypatch.setattr(settings.gateway, 'complete_login', complete_login)
+
+
+def _local_path(url):
+    if url.startswith(OWN_ORIGIN):
+        return url[len(OWN_ORIGIN):]
+    return url
+
+
 def test_full_sign_in_with_the_fake_router(client):
     start = client.get('/auth/login?next=/quiz-bank/1')
     assert start.status_code == 302
@@ -104,13 +137,105 @@ def test_full_sign_in_with_the_fake_router(client):
     assert '王老師' in page.get_data(as_text=True)
 
 
+def test_callback_sent_twice_still_signs_the_teacher_in(client, monkeypatch):
+    """The same callback URL twice: the Teacher is signed in and does not see 登入失敗."""
+    _use_code_once(monkeypatch)
+    callback = _local_path(_approve_fake_login(client, next_path='/quiz-bank/1'))
+
+    first = client.get(callback)
+    assert first.status_code == 302
+    assert _location(first) == '/quiz-bank/1'
+
+    second = client.get(callback)
+    assert second.status_code == 302
+    assert _location(second) == '/quiz-bank/1'
+    home = client.get('/').get_data(as_text=True)
+    assert teacher_auth.LOGIN_FAILED_NOTICE not in home
+    page = client.get('/quiz-bank/1')
+    assert page.status_code == 200
+
+
+def test_callback_sent_twice_before_the_first_cookie_still_signs_in(client, monkeypatch):
+    """A replay that still has the login cookie uses the code once, then signs in again."""
+    _use_code_once(monkeypatch)
+    callback = _local_path(_approve_fake_login(client, next_path='/quiz-bank/1'))
+    login_cookie = client.get_cookie(teacher_auth.LOGIN_COOKIE, path=teacher_auth.LOGIN_COOKIE_PATH)
+
+    first = client.get(callback)
+    assert _location(first) == '/quiz-bank/1'
+
+    client.set_cookie(teacher_auth.LOGIN_COOKIE, login_cookie.value, path=teacher_auth.LOGIN_COOKIE_PATH)
+    client.delete_cookie(teacher_auth.TEACHER_COOKIE)
+    replay = client.get(callback)
+    assert replay.status_code == 302
+    retry = _location(replay)
+    assert retry.startswith('/auth/login')
+    assert 'retry=1' in retry
+    assert 'next=/quiz-bank/1' in retry
+    assert 'error=login_failed' not in retry
+
+    start = client.get(retry)
+    params = _query(_location(start))
+    approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42', 'display_name': '王老師'})
+    finished = client.get(_local_path(_location(approved)))
+    assert _location(finished) == '/quiz-bank/1'
+    assert client.get('/quiz-bank/1').status_code == 200
+    home = client.get('/').get_data(as_text=True)
+    assert teacher_auth.LOGIN_FAILED_NOTICE not in home
+
+
+def test_a_real_callback_failure_retries_once_then_shows_the_error(client, monkeypatch):
+    settings = app_module.app.extensions['teacher_auth']
+
+    def refuse(**kwargs):
+        raise teacher_auth.LoginRefused(teacher_auth.LoginError.LOGIN_FAILED, 'token: HTTP 400')
+
+    monkeypatch.setattr(settings.gateway, 'complete_login', refuse)
+    callback = _local_path(_approve_fake_login(client, next_path='/quiz-bank/1'))
+
+    first = client.get(callback)
+    retry = _location(first)
+    assert retry.startswith('/auth/login')
+    assert 'retry=1' in retry
+
+    start = client.get(retry)
+    params = _query(_location(start))
+    approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
+    second = client.get(_local_path(_location(approved)))
+    assert _location(second) == '/?error=login_failed'
+    home = client.get('/?error=login_failed').get_data(as_text=True)
+    assert teacher_auth.LOGIN_FAILED_NOTICE in home
+    assert client.get('/teacher-dashboard').status_code == 302
+
+
+def test_cancelled_sign_in_does_not_retry(client):
+    start = client.get('/auth/login?next=/quiz-bank/1')
+    params = _query(_location(start))
+    response = client.get('/auth/callback', query_string={
+        'error': 'access_denied',
+        'state': params['state'],
+    })
+    assert _location(response) == '/?error=login_failed'
+    assert client.get('/teacher-dashboard').status_code == 302
+
+
 def test_callback_with_wrong_state_fails(client):
     start = client.get('/auth/login')
     params = _query(_location(start))
     approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
     callback = _query(_location(approved))
     response = client.get('/auth/callback', query_string={'code': callback['code'], 'state': 'not-the-state'})
-    assert _location(response) == '/?error=login_failed'
+    retry = _location(response)
+    assert retry.startswith('/auth/login')
+    assert 'retry=1' in retry
+    start = client.get(retry)
+    params = _query(_location(start))
+    approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
+    again = client.get('/auth/callback', query_string={
+        'code': _query(_location(approved))['code'],
+        'state': 'not-the-state',
+    })
+    assert _location(again) == '/?error=login_failed'
     assert client.get('/teacher-dashboard').status_code == 302
 
 
@@ -134,7 +259,24 @@ def test_callback_with_a_pending_login_without_nonce_fails(client):
     response = client.get(_location(approved)[len(OWN_ORIGIN):])
 
     assert response.status_code == 302
-    assert _location(response) == '/?error=login_failed'
+    retry = _location(response)
+    assert retry.startswith('/auth/login')
+    assert 'retry=1' in retry
+    start = client.get(retry)
+    params = _query(_location(start))
+    approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
+    cookie = client.get_cookie(teacher_auth.LOGIN_COOKIE, path=teacher_auth.LOGIN_COOKIE_PATH)
+    with app_module.app.app_context():
+        serializer = teacher_auth._serializer(teacher_auth.LOGIN_COOKIE_SALT)
+        pending = serializer.loads(cookie.value)
+        del pending['nonce']
+        client.set_cookie(
+            teacher_auth.LOGIN_COOKIE,
+            serializer.dumps(pending),
+            path=teacher_auth.LOGIN_COOKIE_PATH,
+        )
+    again = client.get(_location(approved)[len(OWN_ORIGIN):])
+    assert _location(again) == '/?error=login_failed'
     assert client.get('/teacher-dashboard').status_code == 302
 
 
@@ -149,7 +291,14 @@ def test_router_unreachable_shows_the_notice(client, monkeypatch):
     approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
     monkeypatch.setattr(settings.gateway, 'complete_login', unavailable)
     response = client.get(_location(approved)[len(OWN_ORIGIN):])
-    assert _location(response) == '/?error=router_unavailable'
+    retry = _location(response)
+    assert retry.startswith('/auth/login')
+    assert 'retry=1' in retry
+    start = client.get(retry)
+    params = _query(_location(start))
+    approved = client.post('/dev/fake-router/authorize', data={**params, 'user_id': '42'})
+    again = client.get(_location(approved)[len(OWN_ORIGIN):])
+    assert _location(again) == '/?error=router_unavailable'
     home = client.get('/?error=router_unavailable').get_data(as_text=True)
     assert teacher_auth.ROUTER_UNAVAILABLE_NOTICE in home
 
