@@ -3,6 +3,8 @@
 import re
 from datetime import datetime, timedelta
 
+import pytest
+
 import app as app_module
 from conftest import TEACHER_ROUTER_ID, make_class_session, sign_in
 
@@ -135,7 +137,10 @@ def test_cards_show_live_and_upcoming_class_sessions_with_their_course(auth_clie
 
 def test_no_live_or_upcoming_class_session_shows_empty_cards(auth_client):
     html = _page(auth_client, '/teacher-dashboard')
-    assert '目前沒有進行中或即將開始的課堂' in html
+    cards = _cards(html)
+    assert '目前沒有進行中或即將開始的課堂' in cards
+    assert re.search(r'<button[^>]*data-open-session=""[^>]*>.*?開課堂</button>', cards, re.S)
+    assert '<article' not in cards
     assert 'id="qr-bank"' not in html
 
 
@@ -148,6 +153,74 @@ def test_open_class_session_button_on_dashboard_and_quiz_banks_page(auth_client)
         assert '/static/js/class_session_dialog.js' in html, path
     # the ⋯ menu opens the dialog with the Quiz Bank picked: the row button carries the id
     assert f'data-id="{bank}"' in _row(_page(auth_client, '/quiz-banks'), bank)
+
+
+# ---- what the Teacher sees first (VC-744) ----
+
+@pytest.mark.parametrize('sessions', [
+    [],                                               # none
+    [{'starts_in': 3600, 'ends_in': 6600}],           # upcoming only
+    [{}],                                             # one live
+    [{}, {'starts_in': -600}],                        # two live
+], ids=['none', 'upcoming', 'one live', 'two live'])
+def test_class_sessions_come_before_the_numbers(auth_client, sessions):
+    for number, times in enumerate(sessions):
+        _session(auth_client._ids['quiz_bank_id'], f'第 {number} 節', **times)
+    html = _page(auth_client, '/teacher-dashboard')
+    assert html.index('<h1>') < html.index('id="live-sessions"') < html.index('<div class="k">進行中的課堂</div>')
+
+
+def _card(html, name):
+    """(status class, HTML) of the card of one Class Session."""
+    found = [m for m in re.finditer(r'<article class="scard (\w+)".*?</article>', _cards(html), re.S)
+             if f'<h3 class="nm">{name}</h3>' in m.group(0)]
+    assert len(found) == 1, f'{len(found)} cards for {name}'
+    return found[0].group(1), found[0].group(0)
+
+
+def _is_filled(card, code):
+    """Whether 投影 QR of this Class Session is the main (filled) button."""
+    button = re.search(r'<button[^>]*data-qr="%s"[^>]*>' % code, card).group(0)
+    return 'btn-primary' in re.search(r'class="([^"]*)"', button).group(1).split()
+
+
+def test_each_live_class_session_is_marked_and_keeps_its_data_and_buttons(auth_client):
+    bank = auth_client._ids['quiz_bank_id']
+    codes = {'第一節': _session(bank, '第一節', time_limit=20),
+             '第二節': _session(bank, '第二節', time_limit=20, starts_in=-600)}
+    soon = _session(bank, '明天', starts_in=3600, ends_in=6600)
+    _hand_in(codes['第二節'], bank)
+
+    html = _page(auth_client, '/teacher-dashboard')
+    for name, code in codes.items():
+        status, card = _card(html, name)
+        assert status == 'live'
+        for text in ('進行中 · 剩', f'{name} 的課程', 'Timed Bank', '時限 20 分鐘', '<progress',
+                     f'aria-label="編輯「{name}」"', '投影 QR', '總表'):
+            assert text in card, (name, text)
+        assert _is_filled(card, code)
+    assert '0 人交卷' in _card(html, '第一節')[1]
+    assert '1 人交卷' in _card(html, '第二節')[1]
+
+    status, card = _card(html, '明天')
+    assert status == 'soon'
+    assert '投影 QR' in card and not _is_filled(card, soon)
+
+
+def test_upcoming_class_session_is_not_marked_live_when_no_class_runs(auth_client):
+    code = _session(auth_client._ids['quiz_bank_id'], '明天', starts_in=3600, ends_in=6600)
+    html = _page(auth_client, '/teacher-dashboard')
+    status, card = _card(html, '明天')
+    assert status == 'soon'
+    assert '進行中' not in card and '<progress' not in card
+    assert '投影 QR' in card and not _is_filled(card, code)
+
+
+def test_question_panel_comes_before_the_recent_submissions(auth_client):
+    bank = auth_client._ids['quiz_bank_id']
+    _hand_in(_session(bank, '第一節'), bank)
+    html = _page(auth_client, '/teacher-dashboard')
+    assert html.index('id="live-sessions"') < html.index('>上課發題</h2>') < html.index('>最近的作答</h2>')
 
 
 # ---- 需要注意: a live Class Session alone is not a reason ----

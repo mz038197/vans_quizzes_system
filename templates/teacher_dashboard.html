@@ -13,15 +13,6 @@
 <button type="button" class="btn btn-primary" data-open-session=""><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i> 開課堂</button>
 {% endcall %}
 
-<div class="kpis">
-    {{ ui.kpi('進行中的課堂', numbers.live_sessions, delta='另有 ' ~ numbers.soon_sessions ~ ' 堂即將開始') }}
-    {{ ui.kpi('本週作答', numbers.week_subs, delta=numbers.week_delta_text) }}
-    {{ ui.kpi('本週學生', numbers.week_students, delta='依姓名計算，同一人只算一次') }}
-    {{ ui.kpi('需要注意', numbers.attention,
-              delta=('點這裡到題庫頁看 →' if numbers.attention else '目前都沒問題'),
-              href=url_for('quiz_banks', filter='attention')) }}
-</div>
-
 <section class="dash-sessions" id="live-sessions" aria-labelledby="sess-h">
     <h2 class="section-title" id="sess-h">進行中・即將開始的課堂</h2>
     {% if sessions %}
@@ -52,7 +43,7 @@
             <div class="tm"><span>{{ class_session_window(cs) }}</span><span>{{ row.n_students }} 人交卷</span></div>
             {% if row.status == 'live' %}<progress class="pg" max="100" value="{{ row.progress }}" aria-label="課堂時間已過 {{ row.progress }}%">{{ row.progress }}%</progress>{% endif %}
             <div class="acts">
-                <button type="button" class="btn btn-primary" data-qr="{{ cs.code }}" data-title="{{ cs.course.name }} · {{ cs.name }}"><i class="fas fa-qrcode" aria-hidden="true"></i> 投影 QR</button>
+                <button type="button" class="btn{% if row.status == 'live' %} btn-primary{% endif %}" data-qr="{{ cs.code }}" data-title="{{ cs.course.name }} · {{ cs.name }}"><i class="fas fa-qrcode" aria-hidden="true"></i> 投影 QR</button>
                 <a class="btn" href="{{ url_for('class_session_sheet', class_session_id=cs.id) }}"><i class="fas fa-table" aria-hidden="true"></i> 總表</a>
             </div>
         </article>
@@ -64,6 +55,15 @@
     {% endcall %}
     {% endif %}
 </section>
+
+<div class="kpis">
+    {{ ui.kpi('進行中的課堂', numbers.live_sessions, delta='另有 ' ~ numbers.soon_sessions ~ ' 堂即將開始') }}
+    {{ ui.kpi('本週作答', numbers.week_subs, delta=numbers.week_delta_text) }}
+    {{ ui.kpi('本週學生', numbers.week_students, delta='依姓名計算，同一人只算一次') }}
+    {{ ui.kpi('需要注意', numbers.attention,
+              delta=('點這裡到題庫頁看 →' if numbers.attention else '目前都沒問題'),
+              href=url_for('quiz_banks', filter='attention')) }}
+</div>
 
 {% set attention_banks = banks | selectattr('attention') | list %}
 {% if attention_banks %}
@@ -91,31 +91,9 @@
 </section>
 {% endif %}
 
+{# 上課發題 is first here, for a phone and a screen reader. On a wide screen it is at the right. #}
 <div class="grid-main-side">
-    <section class="panel" aria-labelledby="recent-h">
-        <div class="panel-h"><h2 id="recent-h">最近的作答</h2></div>
-        {% if recent %}
-        <div class="table-wrap">
-            <table class="table">
-                <thead><tr><th>學生</th><th>題庫</th><th>分數</th><th>交卷時間</th></tr></thead>
-                <tbody>
-                {% for r in recent %}
-                    <tr>
-                        <td class="t-title">{{ r.submission.student_name }}</td>
-                        <td>{{ r.bank_title }}</td>
-                        <td class="num">{{ '—' if r.percent is none else '%.0f%%' % r.percent }}</td>
-                        <td class="muted small">{{ r.submission.submitted_at|utc8('%m/%d %H:%M') }}</td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        {{ ui.empty('還沒有學生作答。', icon='fa-inbox') }}
-        {% endif %}
-    </section>
-
-    <section class="panel" aria-labelledby="qr-h">
+    <section class="panel dash-qr" aria-labelledby="qr-h">
         <div class="panel-h"><h2 id="qr-h">上課發題</h2><span class="muted small">學生掃描就能作答</span></div>
         {% set live_rows = sessions | selectattr('status', 'equalto', 'live') | list %}
         {% set soon_rows = sessions | selectattr('status', 'equalto', 'soon') | list %}
@@ -140,6 +118,29 @@
         </div>
         {% else %}
         {{ ui.empty('沒有進行中或即將開始的課堂。先開一堂課。', icon='fa-qrcode') }}
+        {% endif %}
+    </section>
+
+    <section class="panel dash-recent" aria-labelledby="recent-h">
+        <div class="panel-h"><h2 id="recent-h">最近的作答</h2></div>
+        {% if recent %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>學生</th><th>題庫</th><th class="score">分數</th><th class="when">交卷時間</th></tr></thead>
+                <tbody>
+                {% for r in recent %}
+                    <tr>
+                        <td class="t-title">{{ r.submission.student_name }}</td>
+                        <td>{{ r.bank_title }}</td>
+                        <td class="num score">{{ '—' if r.percent is none else '%.0f%%' % r.percent }}</td>
+                        <td class="muted small when">{{ r.submission.submitted_at|utc8('%m/%d %H:%M') }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        {{ ui.empty('還沒有學生作答。', icon='fa-inbox') }}
         {% endif %}
     </section>
 </div>
