@@ -1,2 +1,3 @@
 vendor/** -text
 tools/c_image/** text eol=lf
+static/vendor/** -text

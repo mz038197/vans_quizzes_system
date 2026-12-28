@@ -71,11 +71,11 @@
   --top-h: 64px;       /* top bar height */
 
   /* ---- type (12/14/16/20/24/32; display 40/52) ---- */
-  --font: 'Roboto', 'Noto Sans TC', system-ui, sans-serif;
-  --display: 'Poppins', 'Noto Sans TC', sans-serif;
+  --font: 'Roboto', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --display: 'Poppins', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   /* The VCQuiz wordmark, set like the VCRouter one. Not --font: its bold Latin reads thin. */
   --wordmark: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --mono: 'Inconsolata', 'JetBrains Mono', Consolas, monospace;
+  --mono: 'Inconsolata', 'JetBrains Mono', Consolas, 'Noto Sans TC', 'Microsoft JhengHei', monospace;
   --fs-xs: 12px;
   --fs-sm: 14px;
   --fs-md: 16px;
