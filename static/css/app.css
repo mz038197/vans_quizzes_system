@@ -1,5 +1,5 @@
 /*
- * Shared layout and components, style A (`clean`).
+ * Shared layout and components, style A (DESIGN.md).
  * Uses only the tokens in tokens.css: no raw colours here.
  * Page-only rules go in a page stylesheet (static/css/pages/<page>.css), not here.
  * Catalogue of classes: see the comment headers below and the handoff notes.
@@ -12,7 +12,7 @@ body {
   margin: 0;
   font-family: var(--font);
   font-size: var(--fs-sm);
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--text);
   background: var(--bg);
 }
@@ -355,6 +355,8 @@ body.has-dialog { overflow: hidden; }
   border-radius: var(--r-sm); min-height: 32px; padding: 0 var(--s1); font-weight: 600;
 }
 .toast .toast-x { background: transparent; border: 0; color: inherit; opacity: .8; min-height: 32px; padding: 0 var(--s0); }
+/* --focus is too dark on a message, and the opacity makes the outline weaker. */
+.toast .toast-x:focus-visible { outline-color: var(--on-primary); opacity: 1; }
 
 /* ===== Responsive ===== */
 @media (max-width: 900px) {

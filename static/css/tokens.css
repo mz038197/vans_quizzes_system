@@ -1,19 +1,19 @@
 /*
- * Design tokens: style A, the `clean` spec (.claude/skills/design-system/SKILL.md).
+ * Design tokens: the values of DESIGN.md.
  * Every colour, font, spacing and size value of the site is defined here, once.
  * Other stylesheets use only var(--...). Do not write raw colours anywhere else.
  */
 :root {
-  /* ---- colours (clean spec) ---- */
-  --primary: #3B82F6;
-  --primary-hover: #2563EB;
+  /* ---- colours (DESIGN.md) ---- */
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
   --primary-soft: #EFF6FF;
   --primary-strong: #1E40AF;   /* text on --primary-soft */
   --secondary: #8B5CF6;
-  --success: #16A34A;
+  --success: #15803D;
   --success-soft: #F0FDF4;
   --success-line: #86EFAC;     /* border of a success box */
-  --warning: #D97706;
+  --warning: #B45309;
   --warning-soft: #FFFBEB;
   --danger: #DC2626;
   --danger-hover: #B91C1C;
@@ -25,7 +25,7 @@
   --border-strong: #CBD5E1;    /* hovered border, drag grip */
   --text: #111827;
   --muted: #6B7280;
-  --focus: #93C5FD;
+  --focus: #2563EB;
   --on-primary: #FFFFFF;       /* text on a filled colour button or a dark bar */
   --overlay: rgb(15 23 42 / .4);          /* dialog backdrop */
   --photo-fade: rgb(15 23 42 / .72);     /* dark fade under text on a cover picture */
@@ -71,11 +71,11 @@
   --top-h: 64px;       /* top bar height */
 
   /* ---- type (12/14/16/20/24/32; display 40/52) ---- */
-  --font: 'Roboto', 'Noto Sans TC', system-ui, sans-serif;
-  --display: 'Poppins', 'Noto Sans TC', sans-serif;
+  --font: 'Roboto', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --display: 'Poppins', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   /* The VCQuiz wordmark, set like the VCRouter one. Not --font: its bold Latin reads thin. */
   --wordmark: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --mono: 'Inconsolata', 'JetBrains Mono', Consolas, monospace;
+  --mono: 'Inconsolata', 'JetBrains Mono', Consolas, 'Noto Sans TC', 'Microsoft JhengHei', monospace;
   --fs-xs: 12px;
   --fs-sm: 14px;
   --fs-md: 16px;
