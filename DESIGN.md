@@ -120,7 +120,12 @@ A Teacher uses the site during a lesson and has only a moment to look. The thing
 - The question types and the Folders have their own colours in `tokens.css`. They are labels, not states.
 - The sign-in page has its own dark green background and its own `--hero-*` colours. This is an exception for that page.
 
-**The contrast rule.** Text has a contrast of at least 4.5 with its background. White text on `primary` has 5.17.
+**The contrast rule.** Text has a contrast of at least 4.5 with its background. White text on `primary` has 5.17. These texts are still lower. Do not copy them:
+
+- The question-type labels, except 「程式題」: from 2.86 to 3.96.
+- The labels 「隨機抽題」 (4.23) and 「LaTeX 數學式」 (3.68) on the sign-in page.
+- The grey text in the selected box on the page that makes a Quiz Bank: 4.44.
+- Some text on the page for the PDF export, which has its own colours.
 
 **The green rule.** A wide card with a green background always means that the class runs now. Do not use it for a class that starts soon.
 
@@ -140,7 +145,7 @@ The VCQuiz wordmark is an exception. It uses the `--wordmark` font list, and it 
 
 ## Layout
 
-- A Teacher page has a maximum width of 1200 pixels. A Student page has a maximum width of 720 pixels.
+- A Teacher page has a maximum width of 1200 pixels. A Student page has a maximum width of 720 pixels, except the page where the Student answers: 1080 pixels, or 1400 pixels when the quiz has a 「程式題」.
 - The spacing follows the scale from `s0` to `s5`.
 - The shared breakpoints are 900 and 760 pixels.
 - On a phone, a name, a score or a time stays on one line.
@@ -160,7 +165,8 @@ Boxes and buttons have a radius of 8 pixels. Chips have 6 pixels, dialogs have 1
 - A normal button is white with a border. The main button is `primary` with white text.
 - A group of equal cards does not fill each main button with blue. Only the card that matters now has a filled button.
 - Each button has a hover, a focus and a disabled state.
-- The focus outline is 3 pixels of `focus`, with a gap of 2 pixels. In a text field, the gap is 0.
+- The focus outline is 3 pixels of `focus`, with a gap of 2 pixels. In a text field, the gap is 0. The 「需要注意」 number on the dashboard and the small switch in the 「程式碼排序題」 editor have the outline inside the item. The code editor of a 「程式題」 and the crop box of a Folder cover have an outline of 2 pixels.
+- On the sign-in button and on the close button of a message, `focus` is too dark for the background. Their outline is light: `--hero-fg` on the sign-in button and `on-primary` on the close button.
 
 ### Tables
 
